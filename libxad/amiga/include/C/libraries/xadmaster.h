@@ -95,13 +95,11 @@ typedef struct TagItem * xadTAGPTR;
 
 struct xadMasterBase {
   struct Library       xmb_LibNode;
-#ifdef XAD_OBSOLETE
   struct ExecBase *    xmb_SysBase;
   struct DosLibrary *  xmb_DOSBase;
   struct UtilityBase * xmb_UtilityBase;
   xadSize              xmb_RecogSize;   /* read only */
   xadSTRPTR            xmb_DefaultName; /* name for XADFIF_NOFILENAME (V6) */
-#endif
 };
 
 /************************************************************************
