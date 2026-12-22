@@ -286,11 +286,18 @@ ASM(BPTR) LibExpunge(REG(a6, struct xadMasterBaseP * xadMasterBase))
   return 0;
 }
 
+#ifdef XAD_GUARD
+void guard_close(struct xadMasterBaseP *); /* apollo/guard.h */
+#endif
+
 /* Close the library, as called by CloseLibrary() */
 ASM(BPTR) LibClose(REG(a6, struct xadMasterBaseP * xadMasterBase))
 {
 #ifdef DEBUGRESOURCE
   DebugResource(xadMasterBase, NULL);
+#endif
+#ifdef XAD_GUARD
+  guard_close(xadMasterBase);
 #endif
   if(!(--xadMasterBase->xmb_LibNode.lib_OpenCnt))
   {

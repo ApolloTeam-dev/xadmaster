@@ -35,6 +35,15 @@
 #include <proto/exec.h>
 #define SysBase xadMasterBase->xmb_SysBase
 #endif
+#ifdef XAD_GUARD /* test builds only, see apollo/guard.h */
+#undef SysBase
+#include "../../apollo/guard.h"
+#define SysBase xadMasterBase->xmb_SysBase
+#undef AllocMem
+#undef FreeMem
+#define AllocMem(size,flags) guard_alloc(xadMasterBase, size, flags)
+#define FreeMem(obj,size) guard_free(xadMasterBase, obj, size, (obj)->xo_Type)
+#endif
 
 FUNCxadAllocVec /* xadSize size, xadUINT32 flags */
 {
