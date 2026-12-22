@@ -278,6 +278,9 @@ static xadINT32 CPT_readHuff(struct DD8Data *dat, xadINT32 size, struct cpt_node
     j = (j << 1) + tree_count[i];
 
   j = (1<<tree_MaxLength) - j;
+  /* A damaged table may not fit: n leaves need 2n-1 nodes. */
+  if(!tree_entries || j < 0 || tree_entries + j > size + CPT_SLACK/2)
+    return (dat->io->xio_Error = XADERR_ILLEGALDATA);
   /* Insert the unused entries for sorting purposes. */
 
   for(i = 0; i < j; i++)
@@ -327,6 +330,7 @@ static xadINT32 CPT_readHuff(struct DD8Data *dat, xadINT32 size, struct cpt_node
   Hufftree[0].one = Hufftree + next+2;
   Hufftree[0].zero = Hufftree + next+1;
   Hufftree[0].flag = 0;
+  return 0;
 }
 
 static xadINT32 CPT_gethuffbyte(struct xadInOut *io, struct cpt_node *l_nodelist)
@@ -356,9 +360,13 @@ static xadINT32 DD_8(struct xadInOut *io, xadUINT32 blocksize)
     /* dat->LZbuff[CPT_CIRCSIZE - 1] = 0; */
     while(!(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)))
     {
-      CPT_readHuff(dat, 256, dat->Hufftree);
-      CPT_readHuff(dat, 64, dat->LZlength);
-      CPT_readHuff(dat, 128, dat->LZoffs);
+      if(CPT_readHuff(dat, 256, dat->Hufftree)
+      || CPT_readHuff(dat, 64, dat->LZlength)
+      || CPT_readHuff(dat, 128, dat->LZoffs))
+      {
+        io->xio_Flags |= XADIOF_ERROR;
+        break;
+      }
 
       block_count = 0;
       store = io->xio_InSize;
@@ -502,6 +510,7 @@ XADGETINFO(DiskDoubler1)
               {
                 if((fi->xfi_FileName = MACname(xadMasterBase, ldir, header+DDAR_FNAME, nsize, 0)))
                 {
+                  fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                   fi->xfi_Flags |= XADFIF_DIRECTORY;
                   xadConvertDates(XADM XAD_DATEMAC, EndGetM32(&header[DDAR_MTIME]), XAD_GETDATEXADDATE,
                   &fi->xfi_Date, TAG_DONE);
@@ -582,6 +591,7 @@ DebugClient(ai, "%s\n\n", header+DDAR_FNAME);
                 {
                   if((fi->xfi_FileName = MACname(xadMasterBase, ldir, header+DDAR_FNAME, nsize, 0)))
                   {
+                    fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                     SITmakecomment(ftype, finderflags, 0, 0, fi->xfi_Comment);
 
                     fi->xfi_CrunchSize = dcsize;
@@ -618,6 +628,7 @@ DebugClient(ai, "%s\n\n", header+DDAR_FNAME);
                 {
                   if((fi->xfi_FileName = MACname(xadMasterBase, ldir, header+DDAR_FNAME, nsize, 1)))
                   {
+                    fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                     /* if comment field is zero, nothing is done! */
                     SITmakecomment(ftype, finderflags, 0, 0, fi->xfi_Comment);
 
@@ -720,6 +731,7 @@ DebugClient(ai, "RSRCCRC2 = $%04lx\n", EndGetM16(header+DDARC_RSRCCRC2));
         {
           if((fi->xfi_FileName = MACname(xadMasterBase, 0, name, nsize, 0)))
           {
+            fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
             SITmakecomment(header + DDARC_FTYPE, EndGetM16(header+DDARC_FNDRFLAGS), 0, 0, fi->xfi_Comment);
 
             fi->xfi_CrunchSize = EndGetM32(&header[DDARC_DATACLENGTH]);
@@ -755,6 +767,7 @@ DebugClient(ai, "RSRCCRC2 = $%04lx\n", EndGetM16(header+DDARC_RSRCCRC2));
         {
           if((fi->xfi_FileName = MACname(xadMasterBase, 0, name, nsize, 1)))
           {
+            fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
             /* if comment field is zero, nothing is done! */
             SITmakecomment(header + DDARC_FTYPE, EndGetM16(header+DDARC_FNDRFLAGS), 0, 0, fi->xfi_Comment);
 
@@ -892,6 +905,7 @@ XADGETINFO(DiskDoubler2)
                     if((fi->xfi_FileName = MACname(xadMasterBase, ldir, header+DDA2_FNAME,
                     nsize, 0)))
                     {
+                      fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                       fi->xfi_Flags |= XADFIF_DIRECTORY;
                       xadConvertDates(XADM XAD_DATEMAC, EndGetM32(&header[DDA2_CTIME]), XAD_GETDATEXADDATE,
                       &fi->xfi_Date, TAG_DONE);
@@ -959,6 +973,7 @@ DebugClient(ai, "%s\n\n", header+DDA2_FNAME);
                         if((fi->xfi_FileName = MACname(xadMasterBase, ldir,
                         header+DDA2_FNAME, nsize, 0)))
                         {
+                          fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                           SITmakecomment(header2+DDARC_FTYPE, EndGetM16(header2+DDARC_FNDRFLAGS), 0, 0, fi->xfi_Comment);
 
                           fi->xfi_CrunchSize = dcsize;
@@ -996,6 +1011,7 @@ DebugClient(ai, "%s\n\n", header+DDA2_FNAME);
                         if((fi->xfi_FileName = MACname(xadMasterBase, ldir, header+DDA2_FNAME,
                         nsize, 1)))
                         {
+                          fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                           /* if comment field is zero, nothing is done! */
                           SITmakecomment(header2+DDARC_FTYPE, EndGetM16(header2+DDARC_FNDRFLAGS), 0, 0, fi->xfi_Comment);
 
@@ -1083,7 +1099,6 @@ XADUNARCHIVE(DiskDoubler)
           err = DD_8(io, 0xFFF0);
         else /* RLE only */
         {
-printf("8: RLE\n");
           while(!(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)))
             xadIOPutChar(io, xadIOGetChar(io));
           err = io->xio_Error;
@@ -1196,8 +1211,6 @@ XADGETINFO(Compactor)
     {
       if(!(err = xadHookAccess(XADM XADAC_READ, CPT_HDR2SIZE, header+CPT_HDR1SIZE, ai)))
       {
-printf("%lx, %ld, %ld, %08lx\n", ai->xai_InPos, ai->xai_InSize-ai->xai_InPos, EndGetM16(header+CPT_H2_ENTRIES),
-EndGetM32(header+CPT_H2_HDRCRC));
 /* check crc, sizes? */
 
         if(header[CPT_H2_COMMENT])
@@ -1244,6 +1257,7 @@ EndGetM32(header+CPT_H2_HDRCRC));
                 {
                   if((fi->xfi_FileName = MACname(xadMasterBase, ldir, data, nsize, 0)))
                   {
+                    fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                     fi->xfi_Flags |= XADFIF_DIRECTORY|XADFIF_NODATE;
                     xadConvertDates(XADM XAD_DATECURRENTTIME, 1, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
                     CPTDIRPI(fi)->Parent = ldir;
@@ -1285,6 +1299,7 @@ EndGetM32(header+CPT_H2_HDRCRC));
                   {
                     if((fi->xfi_FileName = MACname(xadMasterBase, ldir, data, nsize, 1)))
                     {
+                      fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                       /* if comment field is zero, nothing is done! */
                       SITmakecomment(data+nsize+CPT_FTYPE, EndGetM16(data+nsize+CPT_FNDRFLAGS), 0,
                       0, fi->xfi_Comment);
@@ -1336,6 +1351,7 @@ EndGetM32(header+CPT_H2_HDRCRC));
                   {
                     if((fi->xfi_FileName = MACname(xadMasterBase, ldir, data, nsize, 0)))
                     {
+                      fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
                       SITmakecomment(data+nsize+CPT_FTYPE, EndGetM16(data+nsize+CPT_FNDRFLAGS), 0,
                       0, fi->xfi_Comment);
 
