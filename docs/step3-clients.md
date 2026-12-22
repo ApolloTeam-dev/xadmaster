@@ -9,7 +9,7 @@ State of 22 December 2026: tested on a V4 (UniCorn, ApolloOS R10), from RAM:.
 | Result | Archives |
 |---|---|
 | Better than 12.1 | Compactor (`rle.cpt`) and COP run length unpack right; DDAR opens; Wrapster gives all 5 files instead of 1; LhA keeps spaces in names; RPM gives the right name |
-| Different | TR-DOS: right files, but also a warning that the archive has corrupt data |
+| Different | TR-DOS: right files, but also a warning that the archive has corrupt data. Repaired in step 5 |
 | Refused, as in 12.1 | xpk.mdc, xpk.msh, xpk.pdsk (no XPK), 7z, RAR 5, Zip with bzip2 or LZMA |
 | Same | all others |
 
@@ -34,7 +34,7 @@ block (`apollo/guard.h`).
 | V4 crashed on a damaged MSZIP cabinet | CAB wrote past its output buffer | repaired |
 | A damaged bzip2 file never ended | a counter could jump past its end value | repaired |
 | Memory lost with every GZip, bzip2, CAB and RPM file, also good ones | file names not given back | repaired |
-| `head-up-lzw.sit.hqx` hangs, and then the RAM disk too | 253 bytes written past a 9-byte block, most likely by `LIBS:xad/ASCII`, the only client that reads BinHex: shipped without source, not part of this build. Not tried with 12.1 | open |
+| `head-up-lzw.sit.hqx` hangs, and then the RAM disk too | 253 bytes written past a 9-byte block, most likely by `LIBS:xad/ASCII`, the only client that reads BinHex: shipped without source, not part of this build. 12.1 stops the V4 on the same file | open |
 
 No other write outside a block was seen. After that a review of the clients
 gave more faults of the same kind, all repaired: code tables that are not

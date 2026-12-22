@@ -117,6 +117,11 @@ FUNCxadGetDiskInfo /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
           {
             ai->xaip_ArchiveInfo.xai_Client = xc;
             err = Callback_GetInfo(xc, ai, xadMasterBase);
+            if(err == XADERR_FILESYSTEM) /* a wrong guess says nothing about the image */
+            {
+              ai->xaip_ArchiveInfo.xai_Flags &= ~XADAIF_FILECORRUPT;
+              ai->xaip_ArchiveInfo.xai_LastError = 0;
+            }
           }
 #ifdef DEBUG
   if(err == XADERR_FILESYSTEM)

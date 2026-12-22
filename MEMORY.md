@@ -47,3 +47,21 @@
   blocks still in use to `RAM:xadguard.log`. Never ship it.
 - A good archive says nothing about a decoder on damaged data: the CAB fault
   was as old as the client.
+- C++ in a client works without startup code (trial on a V4: constructors,
+  exceptions through two functions, `bad_alloc`; about 150 KB of runtime). The
+  heads of the linker lists `.list___CTOR_LIST__` and others, normally in
+  ncrt0.o, must be defined; then call `__init_eh()` and `__initcpp()`.
+- GCC 6.5's exception tables: an object file's table can start at an address
+  that is 2 past a multiple of 4, and then a size in it is wrong. The first
+  `throw` through such a function ends in `abort()`. It depends on code size
+  and also hits libstdc++ itself. `fix_eh()` in `unrar/xad/client.c` repairs
+  the tables before `__init_eh()`.
+- libnix's `wmemcpy()` copies 2 bytes per `wchar_t`, which has 4: half of every
+  copied `std::wstring` is garbage. `unrar/xad/runtime.c` has its own.
+- Own `malloc()` and `free()`: build that file with `-fno-builtin`, or GCC
+  assumes `free()` changes none of your variables. `while(list) free(...)`
+  then never ends.
+- When the last user of the C++ code is gone, deregister the tables of
+  `__init_eh()` too, or the next user registers them twice.
+- `PASSWORD password` on a command line: ReadArgs takes the second word as the
+  keyword again. Put the value in quotes.
