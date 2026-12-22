@@ -444,7 +444,8 @@ struct xadHookParam *param */
     i = dhp->FullSize;
     if(i > ai->xaip_InSize)
       i = ai->xaip_InSize;
-    if(param->xhp_DataPos + param->xhp_BufferSize > i)
+    if(param->xhp_BufferSize > i
+    || param->xhp_DataPos > i - param->xhp_BufferSize)
       return XADERR_INPUT;
     else
     {

@@ -40,6 +40,9 @@ FUNCxadAllocVec /* xadSize size, xadUINT32 flags */
 {
   struct xadObject *obj;
 
+  if(size > 0x7FFFFFFF) /* from a damaged archive; the sum below would wrap */
+    return 0;
+
   size += sizeof(struct xadObject);
   if((obj = (struct xadObject *) AllocMem(size, flags)))
   {
@@ -116,6 +119,9 @@ FUNCxadAllocObject /* xadUINT32 type, xadTAGPTR tags */
       if((ti = FindTagItem(XAD_OBJPRIVINFOSIZE, tags)))
         psize = ti->ti_Data;
 
+      if((nsize | csize | psize) > 0x0FFFFFFF)
+        break;
+
       if((obj = xadAllocVec(XADM nsize + csize + psize + sizeof(struct xadFileInfo),
       XADMEMF_PUBLIC|XADMEMF_CLEAR)))
       {
@@ -139,6 +145,9 @@ FUNCxadAllocObject /* xadUINT32 type, xadTAGPTR tags */
         bsize = ti->ti_Data;
       if((ti = FindTagItem(XAD_OBJPRIVINFOSIZE, tags)))
         psize = (ti->ti_Data+3)&(~3);   /* rounded to long */
+      if((bsize | psize) > 0x0FFFFFFF)
+        break;
+
       if((obj = xadAllocVec(XADM bsize + psize + sizeof(struct xadDiskInfo),
       XADMEMF_PUBLIC|XADMEMF_CLEAR)))
       {

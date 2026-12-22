@@ -57,7 +57,8 @@ FUNCHOOK(InHookDiskArc)
   switch(param->xhp_Command)
   {
   case XADHC_READ:
-    if(param->xhp_DataPos + param->xhp_BufferSize > dap->insize)
+    if(param->xhp_BufferSize > dap->insize
+    || param->xhp_DataPos > dap->insize - param->xhp_BufferSize)
       err = XADERR_INPUT;
     else if(!dap->buffer)
     {

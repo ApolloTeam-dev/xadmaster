@@ -55,7 +55,8 @@ struct xadHookParam *param */
   switch(param->xhp_Command)
   {
   case XADHC_READ:
-    if(param->xhp_DataPos + param->xhp_BufferSize > ai->xaip_InSize)
+    if(param->xhp_BufferSize > ai->xaip_InSize
+    || param->xhp_DataPos > ai->xaip_InSize - param->xhp_BufferSize)
       return XADERR_INPUT;
     else
     {
