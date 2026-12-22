@@ -31,7 +31,7 @@ const struct xadForeman ForeMan =
 { XADFOREMAN_SECURITY, XADFOREMAN_ID, XADFOREMAN_VERSION, 0,
 (xadSTRPTR) version, (struct xadClient *) &FirstClient };
 
-const char version[] = "$VER: RAR 2.0 (22.12.2026)";
+const char version[] = "$VER: RAR 3.0 (22.12.2026)";
 
 #define STACK   0x10000 /* callers may have 4 KB only */
 
@@ -196,7 +196,7 @@ struct xadMasterBase *xad __asm("a6"))
 }
 
 const struct xadClient FirstClient = {
-  0, XADCLIENT_VERSION, 12, 2, 0, 7,
+  0, XADCLIENT_VERSION, 12, 3, 0, 7,
   XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREEXADSTRINGS, 0,
   (xadSTRPTR) "RAR", (xadBOOL (*)()) RecogData, (xadERROR (*)()) GetInfo,
   (xadERROR (*)()) UnArchive, (void (*)()) Free

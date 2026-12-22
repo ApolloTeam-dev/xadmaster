@@ -47,9 +47,9 @@
 #include "../lzma-sdk/Ppmd7.h"
 #include "../lzma-sdk/Sha256.h"
 
-#define SEVENZ_VERSION          1
+#define SEVENZ_VERSION          3
 #define SEVENZ_REVISION         0
-XADCLIENTVERSTR("7z 1.0 (22.12.2026)")
+XADCLIENTVERSTR("7z 3.0 (22.12.2026)")
 
 #define BUFSIZE         0x10000 /* a multiple of 16 */
 #define LOOKSIZE        0x4000
