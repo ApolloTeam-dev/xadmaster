@@ -18,8 +18,10 @@ Notes for later steps:
 - Later: archive names that point outside the chosen drawer
   (`docs/morphos-13.6.md`) need a decision.
 - Later: tar cuts a long pax name at 100 characters, as in 12.1.
-- Later: on AmigaOS 7zz stores local time as UTC. Repair 7zz, or set the time
-  zone and accept the difference (`docs/step6-speed.md`).
+- Open, outside xadmaster: 7zz on AmigaOS stores local time as UTC when it
+  packs, so a .7z made on the V4 shows other times elsewhere, and here with a
+  time zone set in Locale. Our 7z client reads the times as the format says.
+  The fault is in the 7zz port (`docs/step6-speed.md`).
 - Later: test packed RAR 1.5 and 2 archives; there was none at hand.
 - Later: self-extracting RAR and 7z archives.
 - Later: `LIBS:xad/ASCII` (BinHex) most likely writes past a buffer on damaged
