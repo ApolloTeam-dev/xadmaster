@@ -102,6 +102,7 @@ struct ZipPrivate {
   xadUINT32 Date;
   xadUINT32 Offset;
   xadUINT8 AESStrength; /* 1: 128, 2: 192, 3: 256 bits */
+  xadUINT32 NameCRC;    /* of the name as it is in the archive */
 };
 
 struct ZipLocal {
@@ -173,6 +174,47 @@ XADRECOGDATA(Zip)
   return 0;
 }
 
+/* A name in UTF-8, converted as in the 7z and RAR clients. s has a zero byte at
+   the end. Returns 0 when it is plain ASCII or not UTF-8 at all: then the name
+   is handled as one without the UTF-8 flag. */
+static xadSTRPTR ZIPFromUTF8(xadUINT8 *s, struct xadMasterBase *xadMasterBase)
+{
+  xadUINT8 *p, *t;
+  xadUINT32 n, high = 0;
+
+  for(p = s; *p; ++p)
+  {
+    if(*p >= 0x80)
+    {
+      if(*p >= 0xC2 && *p < 0xE0)      n = 1;
+      else if(*p >= 0xE0 && *p < 0xF0) n = 2;
+      else if(*p >= 0xF0 && *p < 0xF5) n = 3;
+      else
+        return 0;
+      for(high = 1; n; --n)
+      {
+        if((*(++p) & 0xC0) != 0x80)
+          return 0;
+      }
+    }
+  }
+  if(!high)
+    return 0;
+  for(p = t = s; *p;) /* xadConvertName() knows no characters above 0xFFFF */
+  {
+    if(*p >= 0xF0)
+    {
+      *t++ = '_';
+      p += 4;
+    }
+    else
+      *t++ = *p++;
+  }
+  *t = 0;
+  return xadConvertName(XADM CHARSET_HOST, XAD_CHARACTERSET,
+  CHARSET_UNICODE_UTF8, XAD_CSTRING, s, TAG_DONE);
+}
+
 static xadINT32 ParseZipExt(xadUINT32 len, struct xadFileInfo *fi,
 struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
 {
@@ -238,6 +280,33 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
           if(j > 16)
             err = xadHookAccess(XADM XADAC_INPUTSEEK, j-16, 0, ai);
           len -= j;
+        }
+      }
+      else if(EndGetM16(ze.ID) == 0x7570 && j > 5
+      && !(fi->xfi_Flags & (XADFIF_XADSTRFILENAME|XADFIF_NOFILENAME)))
+      { /* Info-ZIP: version 1, CRC of the normal name, the name in UTF-8 */
+        xadUINT8 *u;
+
+        if(!(u = (xadUINT8 *) xadAllocVec(XADM j+1, XADMEMF_CLEAR)))
+          err = XADERR_NOMEMORY;
+        else
+        {
+          if(!(err = xadHookAccess(XADM XADAC_READ, j, u, ai)))
+          {
+            xadSTRPTR name;
+
+            len -= j;
+            if(u[0] == 1 && EndGetI32(u+1) == ZIPPI(fi)->NameCRC
+            && (name = ZIPFromUTF8(u+5, xadMasterBase)))
+            {
+              j = strlen((const char *) name);
+              if(j > 1 && name[j-1] == '/' && (fi->xfi_Flags & XADFIF_DIRECTORY))
+                name[j-1] = 0;
+              fi->xfi_FileName = name; /* the other one is part of fi */
+              fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
+            }
+          }
+          xadFreeObjectA(XADM u, 0);
         }
       }
       else if(EndGetM16(ze.ID) == 0x4AFB && j >= 64+4)
@@ -461,7 +530,22 @@ XADGETINFO(Zip)
               xadFreeObjectA(XADM fi2, 0);
             else
             {
-              for(o = 0; o < i; ++o)
+              xadSTRPTR name = 0;
+
+              if(i)
+              {
+                ZIPPI(fi2)->NameCRC = ~xadCalcCRC32(XADM XADCRC32_ID1, ~0, i,
+                (const xadUINT8 *) fi2->xfi_FileName);
+                if(EndGetI16(zl.Flags) & (1<<11))
+                  name = ZIPFromUTF8((xadUINT8 *) fi2->xfi_FileName, xadMasterBase);
+              }
+              if(name)
+              {
+                fi2->xfi_FileName = name; /* the other one is part of fi2 */
+                fi2->xfi_Flags |= XADFIF_XADSTRFILENAME;
+                i = strlen((const char *) name);
+              }
+              else for(o = 0; o < i; ++o)
               {
                 if((xadUINT8)fi2->xfi_FileName[o] >= 0x80 && (xadUINT8)fi2->xfi_FileName[o] < 0x9B)
                   fi2->xfi_FileName[o] = remapPC8[fi2->xfi_FileName[o]-0x80];
@@ -532,7 +616,11 @@ XADGETINFO(Zip)
               }
 
               if(err)
+              {
+                if(fi2->xfi_Flags & XADFIF_XADSTRFILENAME)
+                  xadFreeObjectA(XADM fi2->xfi_FileName, 0);
                 xadFreeObjectA(XADM fi2, 0);
+              }
               else
               {
                 err = xadAddFileEntry(XADM fi2, ai, XAD_SETINPOS, ai->xai_InPos, TAG_DONE);
