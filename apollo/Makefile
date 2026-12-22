@@ -35,11 +35,15 @@ OBJS     = $(OUT)/libinit.o $(OUT)/all.o $(OUT)/clients.o $(OUT)/runtime.o
 CLIENTS  = AMPK CAB COP DImp DMS DiskDoubler HA IFF-CDAF LhF MDC MS-TNEF MSA \
            MXM-SimpleArc MakeSFX PackDev PackDir PackDisk RPM StuffIt TR-DOS \
            UnrealUMX Wrapster ZAP Zoom ar bzip id xMash
-TOOLS    = xadUnFile xadUnDisk xadUnTar xadList xadLibInfo
+# 7z: the client and the parts of the LZMA SDK (public domain) it uses.
+SDK      = $(XAD)/amiga/source/lzma-sdk
+SDKOBJS  = $(patsubst $(SDK)/%.c,$(OUT)/lzma/%.o,$(wildcard $(SDK)/*.c))
+# xadUnFileM: xadUnFile for archives in several parts.
+TOOLS    = xadUnFile xadUnFileM xadUnDisk xadUnTar xadList xadLibInfo
 
 all: library clients tools
 library: $(OUT)/xadmaster.library
-clients: $(CLIENTS:%=$(OUT)/xad/%)
+clients: $(CLIENTS:%=$(OUT)/xad/%) $(OUT)/xad/7z
 tools: $(TOOLS:%=$(OUT)/C/%)
 
 vpath %.c $(XAD)/portable/amiga $(XAD)/portable .
@@ -67,6 +71,17 @@ $(OUT)/xad/%: $(OUT)/obj/%.o $(OUT)/obj/extheader.o $(OUT)/runtime.a
 	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $< $(OUT)/runtime.a -o $(OUT)/sym/$*
 	$(STRIP) $(OUT)/sym/$* -o $@
 
+$(OUT)/lzma/%.o: $(SDK)/%.c Makefile | $(OUT)
+	$(CC) $(CFLAGS) -DZ7_ST -MMD -MP -c $< -o $@
+
+$(OUT)/obj/7z.o: CFLAGS += -DZ7_ST
+$(OUT)/xad/7z: $(OUT)/obj/7z.o $(SDKOBJS) $(OUT)/obj/extheader.o $(OUT)/memcpy.o $(OUT)/runtime.a
+	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $< $(SDKOBJS) $(OUT)/memcpy.o $(OUT)/runtime.a -o $(OUT)/sym/7z
+	$(STRIP) $(OUT)/sym/7z -o $@
+
+$(OUT)/obj/xadUnFileM.o: $(XAD)/amiga/source/tools/xadUnFile.c Makefile | $(OUT)
+	$(CC) $(CFLAGS) -DMULTIFILE -MMD -MP -c $< -o $@
+
 # start() is _start for the assembler; xadList names it _start() itself.
 $(OUT)/obj/start-%.o: start.c Makefile | $(OUT)
 	$(CC) $(CFLAGS) -DENTRY=$(if $(filter xadList,$*),__start,_start) -c $< -o $@
@@ -76,12 +91,12 @@ $(OUT)/C/%: $(OUT)/obj/start-%.o $(OUT)/obj/%.o $(OUT)/runtime.a
 	$(STRIP) $(OUT)/sym/$* -o $@
 
 $(OUT):
-	mkdir -p $@/obj $@/xad $@/C $@/sym
+	mkdir -p $@/obj $@/lzma $@/xad $@/C $@/sym
 
 clean:
 	rm -rf $(OUT)
 
--include $(OBJS:.o=.d) $(wildcard $(OUT)/obj/*.d)
+-include $(OBJS:.o=.d) $(wildcard $(OUT)/obj/*.d $(OUT)/lzma/*.d)
 
 .PHONY: all library clients tools clean
 .SECONDARY:
