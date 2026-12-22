@@ -1,14 +1,14 @@
-"""mkpackage.py OLD OUT: makes the test release Tools/DOpusUltimate/1.4.1-beta
-for ApolloUpdate: OLD (release 1.4 of that entry, unpacked) with the new
-xadmaster files over it. ApolloSoftware refuses a file that two entries
-install, and DOpusUltimate has the xad files, so this can't be an entry of its
-own. The way back is release 1.4. Never publishes anything."""
+"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.5-beta
+for ApolloUpdate. OLD: release 1.4 of that entry, unpacked. NEW: a source tree
+of DOpusUltimate 1.5, built. ApolloSoftware refuses a file that two entries
+install, and DOpusUltimate has the xad files, so xadmaster can't be an entry of
+its own. The way back is release 1.4. Never publishes anything."""
 import os
 import shutil
 import sys
 import textwrap
 
-VERSION = '1.4.1-beta'
+VERSION = '1.5-beta'
 INSIDE = ('LZX', 'bzip2')       # inside the library now
 HERE = os.path.dirname(os.path.abspath(__file__))
 XAD = os.path.join(HERE, '..', 'libxad')
@@ -39,6 +39,7 @@ Known limits:
 Going back to 12.1: in ApolloUpdate choose release 1.4 of DOpusUltimate. It
 puts the old library, modules and xadUnFile back. ApolloUpdate deletes nothing:
 modules and tools that only 13.1 has stay on the disk.
+S:xadmaster.key, if you have it, is for 12.1. Version 13.1 does not read it.
 
 Licences, all in this drawer:
 - the library, most clients and the tools: LGPL, see lgpl.txt
@@ -57,12 +58,21 @@ def put(src, *dst):
     shutil.copyfile(src, dst)
 
 
-def main(old, out):
+def main(old, dopus, out):
     build = os.path.join(HERE, 'build')
     if os.path.exists(out):
         sys.exit(out + ' exists already')
     out = os.path.join(out, VERSION)
     shutil.copytree(old, out)
+    for f in ('S/xadmaster.key', 'Tools/DOpusUltimate/xad_7z.readme', 'Tools/DOpusUltimate/xad_rar.readme'):
+        os.remove(os.path.join(out, f))         # of 12.1 and its modules
+    os.rmdir(os.path.join(out, 'S'))
+    put(os.path.join(dopus, 'build/DOpusUltimate'), out, 'Tools/DOpusUltimate/DOpusUltimate')
+    for g in ('Manual.guide', 'Anleitung.guide'):
+        with open(os.path.join(dopus, 'doc', g), encoding='utf-8') as f:
+            text = f.read()
+        with open(os.path.join(out, 'Tools/DOpusUltimate', g), 'w', encoding='latin1') as f:
+            f.write(text)
     clients = os.listdir(os.path.join(old, 'Libs', 'xad'))
     new = sorted(os.listdir(os.path.join(build, 'xad')))
     kept = sorted(c for c in clients if c not in new and c not in INSIDE)
@@ -73,7 +83,7 @@ def main(old, out):
         put(os.path.join(build, 'xad', c), out, 'Libs/xad', c)
     for t in sorted(os.listdir(os.path.join(build, 'C'))):
         put(os.path.join(build, 'C', t), out, 'C', t)
-    docs = os.path.join(out, 'System/xadmaster')
+    docs = os.path.join(out, 'Tools/DOpusUltimate/xadmaster')
     put(os.path.join(XAD, 'lgpl.txt'), docs, 'lgpl.txt')
     put(os.path.join(XAD, 'gpl.txt'), docs, 'gpl.txt')
     put(os.path.join(XAD, 'amiga/source/unrar/license.txt'), docs, 'unRAR-license.txt')
@@ -85,6 +95,6 @@ def main(old, out):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
     main(*sys.argv[1:])
