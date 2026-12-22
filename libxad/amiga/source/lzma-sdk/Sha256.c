@@ -255,6 +255,54 @@ MY_ALIGN(64) const UInt32 SHA256_K_ARRAY[64] = {
 
 #define K SHA256_K_ARRAY
 
+#ifdef XAD_APOLLO
+
+/* ApolloOS: first all 64 words with their constants added, then the rounds in
+   assembler (apollo/sha256.s) */
+
+void Sha256_Rounds(UInt32 *state, const UInt32 *sum);
+
+static Z7_NO_INLINE void Sha256_Words(UInt32 *sum, const Byte *data)
+{
+  UInt32 W[64], *w = W, x, y;
+  const UInt32 *k = K;
+  unsigned j;
+
+  for(j = 0; j < 16; ++j)
+  {
+    x = GetBe32(data);
+    data += 4;
+    *w++ = x;
+    *sum++ = x + *k++;
+  }
+  for(j = 0; j < 48; ++j)
+  {
+    x = w[-15];
+    y = w[-2];
+    x = s0(x);
+    y = s1(y);
+    x += w[-16];
+    y += w[-7];
+    x += y;
+    *w++ = x;
+    *sum++ = x + *k++;
+  }
+}
+
+Z7_NO_INLINE
+void Z7_FASTCALL Sha256_UpdateBlocks(UInt32 state[8], const Byte *data, size_t numBlocks)
+{
+  UInt32 sum[64];
+
+  for(; numBlocks; --numBlocks, data += SHA256_BLOCK_SIZE)
+  {
+    Sha256_Words(sum, data);
+    Sha256_Rounds(state, sum);
+  }
+}
+
+#else
+
 Z7_NO_INLINE
 void Z7_FASTCALL Sha256_UpdateBlocks(UInt32 state[8], const Byte *data, size_t numBlocks)
 {
@@ -360,6 +408,7 @@ void Z7_FASTCALL Sha256_UpdateBlocks(UInt32 state[8], const Byte *data, size_t n
   while (--numBlocks);
 }
 
+#endif /* XAD_APOLLO */
 
 #define Sha256_UpdateBlock(p) SHA256_UPDATE_BLOCKS(p)(p->state, p->buffer, 1)
 

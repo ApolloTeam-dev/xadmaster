@@ -44,7 +44,7 @@ RAR      = $(XAD)/amiga/source/unrar
 RARPARTS = archive arcread rawread rdwrfn unpack crypt rijndael sha1 sha256 \
            blake2s hash crc encname timefn unicode strfn pathfn rarvm getbits \
            secpassword headers ui smallfn largepage strlist
-RAROBJS  = $(addprefix $(OUT)/rar/,client.o runtime.o rarclient.o $(RARPARTS:%=%.o))
+RAROBJS  = $(addprefix $(OUT)/rar/,client.o runtime.o rarclient.o $(RARPARTS:%=%.o)) $(OUT)/sha256.o
 RARFLAGS = -noixemul $(CPU) $(OPT) $(SAFE) -I$(RAR)/xad -I$(XAD)/amiga/include/C
 # xadUnFileM: xadUnFile for archives in several parts.
 TOOLS    = xadUnFile xadUnFileM xadUnDisk xadUnTar xadList xadLibInfo
@@ -79,12 +79,15 @@ $(OUT)/xad/%: $(OUT)/obj/%.o $(OUT)/obj/extheader.o $(OUT)/runtime.a
 	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $< $(OUT)/runtime.a -o $(OUT)/sym/$*
 	$(STRIP) $(OUT)/sym/$* -o $@
 
+$(OUT)/sha256.o: sha256.s Makefile | $(OUT)
+	$(CC) -m68080 -c $< -o $@
+
 $(OUT)/lzma/%.o: $(SDK)/%.c Makefile | $(OUT)
 	$(CC) $(CFLAGS) -DZ7_ST -MMD -MP -c $< -o $@
 
 $(OUT)/obj/7z.o: CFLAGS += -DZ7_ST
-$(OUT)/xad/7z: $(OUT)/obj/7z.o $(SDKOBJS) $(OUT)/obj/extheader.o $(OUT)/memcpy.o $(OUT)/runtime.a
-	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $< $(SDKOBJS) $(OUT)/memcpy.o $(OUT)/runtime.a -o $(OUT)/sym/7z
+$(OUT)/xad/7z: $(OUT)/obj/7z.o $(SDKOBJS) $(OUT)/sha256.o $(OUT)/obj/extheader.o $(OUT)/memcpy.o $(OUT)/runtime.a
+	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $< $(SDKOBJS) $(OUT)/sha256.o $(OUT)/memcpy.o $(OUT)/runtime.a -o $(OUT)/sym/7z
 	$(STRIP) $(OUT)/sym/7z -o $@
 
 $(OUT)/rar/%.o: $(RAR)/xad/%.c Makefile | $(OUT)
