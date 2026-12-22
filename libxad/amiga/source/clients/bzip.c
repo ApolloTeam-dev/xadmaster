@@ -275,7 +275,7 @@ static void bzip_updateModel(Model *m, LONG symbol) {
   }
 }
 
-static INLINE LONG bzip_getSymbol(struct BZIPstate *bzs, Model *m) {
+INLINE LONG bzip_getSymbol(struct BZIPstate *bzs, Model *m) {
   LONG symbol;
   if (bzs->err) return -1;
   symbol = bzip_arithDecodeSymbol(bzs, m);
@@ -288,12 +288,12 @@ static void bzip_initBogusModel(struct BZIPstate *bzs) {
   bzip_initModel(&bzs->bogusModel, 256, 0, 256);
 }
 
-static INLINE UBYTE bzip_getUBYTE(struct BZIPstate *bzs) {
+INLINE UBYTE bzip_getUBYTE(struct BZIPstate *bzs) {
   return (UBYTE) (bzip_getSymbol(bzs, &bzs->bogusModel) - 1);
 }
 
 
-static INLINE LONG bzip_getLONG(struct BZIPstate *bzs) {
+INLINE LONG bzip_getLONG(struct BZIPstate *bzs) {
   ULONG x =
      (bzip_getUBYTE(bzs) << 24)
    | (bzip_getUBYTE(bzs) << 16)
@@ -302,7 +302,7 @@ static INLINE LONG bzip_getLONG(struct BZIPstate *bzs) {
   return (LONG) x;
 }
 
-static INLINE ULONG bzip_getULONG(struct BZIPstate *bzs) {
+INLINE ULONG bzip_getULONG(struct BZIPstate *bzs) {
   return
      (bzip_getUBYTE(bzs) << 24)
    | (bzip_getUBYTE(bzs) << 16)
@@ -340,7 +340,7 @@ static void bzip_initModels(struct BZIPstate *bzs) {
 #define EOB     259
 #define INVALID 260
 
-static INLINE LONG bzip_getMTFVal(struct BZIPstate *bzs) {
+INLINE LONG bzip_getMTFVal(struct BZIPstate *bzs) {
   switch (bzip_getSymbol(bzs, &bzs->models[BASIS])) {
   case VAL_EOB:    return EOB;
   case VAL_RUNA:   return RUNA;

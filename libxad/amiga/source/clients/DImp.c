@@ -74,7 +74,7 @@ const UBYTE version[] = "$VER: DImp 1.3 (20.08.2001)";
 #define dinf_cylinfo    (84)  /* ULONG cylinder_info[80]      */
 #define dinf_SIZEOF     (404) /* ...maximum length            */
 
-static INLINE int DImp_bitmap(UBYTE *info, int track) {
+INLINE int DImp_bitmap(UBYTE *info, int track) {
   return info[dinf_bitmap + (track>>3)] & (1 << (7-(track&7)));
 }
 

@@ -73,11 +73,11 @@ struct ZAPdecr {
   ULONG bb, sum; UBYTE *i, *in, bl, err;
 };
 
-static INLINE ULONG ZAP_getlong(struct ZAPdecr *zd) {
+INLINE ULONG ZAP_getlong(struct ZAPdecr *zd) {
   UBYTE *in; if ((in=(zd->i -= 4)) < zd->in) {zd->err=XADERR_INPUT; return 0;}
   return EndGetM32(in);
 }
-static INLINE ULONG ZAP_getbits(struct ZAPdecr *zd, int n) {
+INLINE ULONG ZAP_getbits(struct ZAPdecr *zd, int n) {
   int x=0; ULONG bb = zd->bb;
   while (n--) {
     if (!zd->bl--) { zd->sum ^= (bb = ZAP_getlong(zd)); zd->bl = 31; }
