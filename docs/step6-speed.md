@@ -16,6 +16,15 @@ Goal: 30% less time than 12.1 for zip, lha and lzx, with the same output.
 These times are from before the last change (0.3 s less for each). With it,
 in another session: LZX 14.5 s with 12.1, 11.2 s now, 23% less.
 
+DEV's speed differs per session, so compare only times of one session. Library
+13.2 on 22 December, 19:37 to 19:43, with the xadUnFile of 12.1:
+
+| One session | 12.1 | 13.1 | 13.2 | Less than 12.1 |
+|---|---|---|---|---|
+| Zip | 20.6 s | 17.6 s | 11.8 s | 43% |
+| LhA | 36.8 s | 32.0 s | 12.9 s | 65% |
+| LZX | 13.1 s | 12.7 s | 10.7 s | 19% |
+
 LZX does not reach the goal: about 7 of its 11 seconds go to creating,
 writing and closing 2033 files. PPMd in 7z (0.6 MB, largely noise and sound)
 takes 9.3 s, 7zz 10.8 s; it was left as it is.
