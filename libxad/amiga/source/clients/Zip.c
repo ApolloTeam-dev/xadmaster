@@ -286,6 +286,8 @@ struct xadMasterBase *xadMasterBase)
     err = xadHookAccess(XADM XADAC_INPUTSEEK, i-1-bufsize, 0, ai);
     *lastpos = ai->xai_InPos + 2;
   }
+  else if(!err)
+    *lastpos = ai->xai_InSize; /* nothing more to find */
 
   return err;
 }
@@ -434,7 +436,8 @@ XADGETINFO(Zip)
     ZIPPI(fi2)->CompressionMethod);
 #endif
 
-              fi2->xfi_EntryInfo = ziptypes[ZIPPI(fi2)->CompressionMethod];
+              fi2->xfi_EntryInfo = ZIPPI(fi2)->CompressionMethod < sizeof(ziptypes)/sizeof(ziptypes[0]) ?
+              ziptypes[ZIPPI(fi2)->CompressionMethod] : 0;
               ZIPPI(fi2)->Flags = EndGetI16(zl.Flags);
               if(ZIPPI(fi2)->Flags & (1<<0))
               {
@@ -466,7 +469,7 @@ XADGETINFO(Zip)
                 stop = 1;
               else if(!(ZIPPI(fi2)->Flags & (1<<3)))
               {
-                if(fi2->xfi_CrunchSize+ai->xai_InPos > ai->xai_InSize)
+                if(fi2->xfi_CrunchSize > ai->xai_InSize-ai->xai_InPos)
                 {
                   ai->xai_Flags |= XADAIF_FILECORRUPT; /* cannot seek, scan for next! */
                 }
@@ -620,6 +623,7 @@ struct ZipData {
   xadUINT32 csize;     /* this stays unmodified! */
   xadUINT32 ucsize;
   xadUINT32 errcode;
+  xadUINT32 eofcnt;    /* bytes asked for after the end */
   xadUINT32 CRC;
   xadUINT32 Flags;
   xadUINT32 Keys[3];
@@ -730,10 +734,10 @@ static const xadUINT16 Zipcplext[] = /* Extra bits for literal codes 257..285 */
   4, 5, 5, 5, 5, 0, 99, 99}; /* 99==invalid */
 static const xadUINT16 Zipcpdist[] = /* Copy offsets for distance codes 0..29 */
 { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385,
-513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577, 0, 0};
 static const xadUINT16 Zipcpdext[] = /* Extra bits for distance codes */
 { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10,
-10, 11, 11, 12, 12, 13, 13};
+10, 11, 11, 12, 12, 13, 13, 99, 99}; /* 99==invalid */
 
 /* And'ing with Zipmask[n] masks the lower n bits */
 
@@ -747,7 +751,9 @@ static const xadUINT32 DMS_mask_bits[25];
 #define Zipmask DMS_mask_bits
 #endif
 
-#define ZIPNEEDBITS(n) {while(k<(n)){xadINT32 c=Zipgetbyte(zd);if(c==-1)break;\
+/* Looking ahead takes a few bytes more than there are; many more is an error. */
+#define ZIPNEEDBITS(n) {while(k<(n)){xadINT32 c=Zipgetbyte(zd);if(c==-1){\
+    if(++zd->eofcnt>8&&!zd->errcode)zd->errcode=XADERR_INPUT;c=0;}\
     b|=((xadUINT32)c)<<k;k+=8;}}
 #define ZIPDUMPBITS(n) {b>>=(n);k-=(n);}
 
@@ -843,7 +849,7 @@ struct Ziphuft **t, xadINT32 *m)
     if ((j = *p++) != 0)
       zd->v[zd->x[j]++] = i;
   } while (++i < n);
-
+  n = zd->x[g];                 /* the number of values in it */
 
   /* Generate the Huffman codes and for each, make the table entries */
   zd->x[0] = i = 0;             /* first Huffman code is zero */
@@ -1138,6 +1144,7 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
   xadUINT32 n;                  /* number of lengths to get */
   struct Ziphuft *tl;      /* literal/length code table */
   struct Ziphuft *td;      /* distance code table */
+  struct Ziphuft nodist;   /* takes the place of an empty td */
   xadINT32 bl;              /* lookup bits for tl */
   xadINT32 bd;              /* lookup bits for td */
   xadUINT32 nb;                 /* number of bit length codes */
@@ -1183,6 +1190,9 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
     return i;                   /* incomplete code set */
   }
 
+  if(!tl)
+    return 1;                   /* no codes at all */
+
   /* read in literal and distance code lengths */
   n = nl + nd;
   m = Zipmask[bl];
@@ -1201,7 +1211,10 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
       j = 3 + ((xadUINT32)b & 3);
       ZIPDUMPBITS(2)
       if((xadUINT32)i + j > n)
+      {
+        Ziphuft_free(zd, tl);
         return 1;
+      }
       while (j--)
         ll[i++] = l;
     }
@@ -1211,7 +1224,10 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
       j = 3 + ((xadUINT32)b & 7);
       ZIPDUMPBITS(3)
       if ((xadUINT32)i + j > n)
+      {
+        Ziphuft_free(zd, tl);
         return 1;
+      }
       while (j--)
         ll[i++] = 0;
       l = 0;
@@ -1222,7 +1238,10 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
       j = 11 + ((xadUINT32)b & 0x7f);
       ZIPDUMPBITS(7)
       if ((xadUINT32)i + j > n)
+      {
+        Ziphuft_free(zd, tl);
         return 1;
+      }
       while (j--)
         ll[i++] = 0;
       l = 0;
@@ -1244,17 +1263,24 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
       Ziphuft_free(zd, tl);
     return i;                   /* incomplete code set */
   }
+  if(!tl)
+    return 1;                   /* no literal codes at all */
   bd = ZIPDBITS;
-  Ziphuft_build(zd, ll + nl, nd, 0, (xadUINT16 *) Zipcpdist, (xadUINT16 *) Zipcpdext, &td, &bd);
+  if((i = Ziphuft_build(zd, ll + nl, nd, 0, (xadUINT16 *) Zipcpdist, (xadUINT16 *) Zipcpdext, &td, &bd)) > 1)
+  { /* its tables are freed already, or were never made */
+    Ziphuft_free(zd, tl);
+    return i;
+  }
+  nodist.e = 99;                /* no distance codes: a match is an error */
+  nodist.b = 0;
 
   /* decompress until an end-of-block code */
-  if(Zipinflate_codes(zd, tl, td, bl, bd))
-    return 1;
+  i = Zipinflate_codes(zd, tl, td ? td : &nodist, bl, bd);
 
   /* free the decoding tables, return */
   Ziphuft_free(zd, tl);
   Ziphuft_free(zd, td);
-  return 0;
+  return i;
 }
 
 static xadINT32 Zipinflate_block(struct ZipData *zd, xadINT32 *e) /* e == last block flag */
@@ -1327,36 +1353,46 @@ struct ZIPshrinkleaf {
 
 #define ZIPREADBITS(nbits,zdest) {if(nbits>bits_left) {xadUINT32 temp; zipeof=1;\
   while (bits_left<=8*(sizeof(bitbuf)-1) && (temp=Zipgetbyte(zd))!=~0) {\
-  bitbuf|=temp<<bits_left; bits_left+=8; zipeof=0;}}\
+  bitbuf|=temp<<bits_left; bits_left+=8; zipeof=0;}\
+  if(nbits>bits_left) zipeof=1;}\
   zdest=(xadINT32)((xadUINT16)bitbuf&Zipmask[nbits]);bitbuf>>=nbits;bits_left-=nbits;}
 
-static void Zippartial_clear(struct ZIPshrinkleaf *cursib,
-struct ZIPshrinkleaf *node)
+/* Removes all nodes without children. The parent links lead back up: with
+ * recursion a long string would need more stack than there is.
+ */
+static void Zippartial_clear(struct ZIPshrinkleaf *node)
 {
-  struct ZIPshrinkleaf *lastsib = 0;
+  struct ZIPshrinkleaf *cursib = node, *lastsib = 0, *parent = node + 256;
 
-  /* Loop over siblings, removing any without children; recurse on those
-   * which do have children.  This hits even the orphans because they're
-   * always adopted (parent node is reused) before tree becomes full and
-   * needs clearing.
-   */
-  do
+  for(;;)
   {
     if(cursib->first_child)
     {
-      Zippartial_clear(cursib->first_child, node);
-      lastsib = cursib;
+      parent = cursib;
+      cursib = cursib->first_child;
+      lastsib = 0;
+      continue;
     }
-    else if((cursib - node) > 256) /* no children (leaf):  clear it */
+    if((cursib - node) > 256) /* no children (leaf):  clear it */
     {
       if(!lastsib)
-        cursib->parent->first_child = cursib->next_sibling;
+        parent->first_child = cursib->next_sibling;
       else
         lastsib->next_sibling = cursib->next_sibling;
       cursib->parent = 0;
     }
+    else
+      lastsib = cursib;
     cursib = cursib->next_sibling;
-  } while (cursib);
+    while(!cursib)
+    {
+      if(parent == node + 256)
+        return;
+      lastsib = parent;
+      cursib = parent->next_sibling;
+      parent = parent->parent;
+    }
+  }
 }
 
 static void Zipunshrink(struct ZipData *zd)
@@ -1407,11 +1443,15 @@ static void Zipunshrink(struct ZipData *zd)
         ZIPREADBITS(codesize, code)
         if(code == 1)
         {
-          ++codesize;
+          if(++codesize > 13)
+          {
+            zd->errcode = XADERR_ILLEGALDATA;
+            break;
+          }
         }
         else if(code == 2)
         {
-          Zippartial_clear(node, node);       /* recursive clear of leafs */
+          Zippartial_clear(node);    /* clear the leafs */
           lastfreenode = bogusnode;  /* reset start of free-node search */
         }
         continue;
@@ -1433,6 +1473,11 @@ static void Zipunshrink(struct ZipData *zd)
 
       do
       {
+        if(newstr < zd->Stack)      /* the chain goes round */
+        {
+          curnode = 0;
+          break;
+        }
         *newstr-- = curnode->value;
         curnode = curnode->parent;
       } while(curnode != bogusnode && curnode);
@@ -1468,8 +1513,14 @@ static void Zipunshrink(struct ZipData *zd)
 
       /* search for freenode */
       freenode = lastfreenode + 1;
-      while(freenode->parent)       /* add if-test before loop for speed? */
+      while(freenode < node+8192 && freenode->parent)
         ++freenode;
+      if(freenode >= node+8192)     /* tree is full, nothing to add */
+      {
+        lastfreenode = node+8192-1;
+        oldcode = code;
+        continue;
+      }
       lastfreenode = freenode;
 
       oldnode = &node[oldcode];
@@ -1577,7 +1628,7 @@ static void Zipexplode_lit8(struct ZipData *zd, struct Ziphuft *tb, struct Ziphu
   ml = Zipmask[bl];
   md = Zipmask[bd];
   s = zd->ucsize;
-  while(s > 0)                 /* do until zd->ucsize bytes uncompressed */
+  while(s > 0 && !zd->errcode)  /* do until zd->ucsize bytes uncompressed */
   {
     ZIPNEEDBITS(1)
     if(b & 1)                  /* then literal--decode it */
@@ -1682,7 +1733,7 @@ struct Ziphuft *tl, struct Ziphuft *td, xadINT32 bb, xadINT32 bl, xadINT32 bd)
   ml = Zipmask[bl];
   md = Zipmask[bd];
   s = zd->ucsize;
-  while(s > 0)                 /* do until zd->ucsize bytes uncompressed */
+  while(s > 0 && !zd->errcode)  /* do until zd->ucsize bytes uncompressed */
   {
     ZIPNEEDBITS(1)
     if(b & 1)                  /* then literal--decode it */
@@ -1786,7 +1837,7 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
   ml = Zipmask[bl];           /* precompute masks for speed */
   md = Zipmask[bd];
   s = zd->ucsize;
-  while(s > 0)                 /* do until zd->ucsize bytes uncompressed */
+  while(s > 0 && !zd->errcode)  /* do until zd->ucsize bytes uncompressed */
   {
     ZIPNEEDBITS(1)
     if(b & 1)                  /* then literal--get eight bits */
@@ -1882,7 +1933,7 @@ struct Ziphuft *td, xadUINT32 bl, xadUINT32 bd)
   ml = Zipmask[bl];           /* precompute masks for speed */
   md = Zipmask[bd];
   s = zd->ucsize;
-  while(s > 0)                 /* do until zd->ucsize bytes uncompressed */
+  while(s > 0 && !zd->errcode)  /* do until zd->ucsize bytes uncompressed */
   {
     ZIPNEEDBITS(1)
     if(b & 1)                  /* then literal--get eight bits */
@@ -1992,7 +2043,10 @@ static void Zipexplode(struct ZipData *zd)
       return;
     }
     if(Zipget_tree(zd,l, 64))
+    {
+      Ziphuft_free(zd, tb);
       return;
+    }
     if((r = Ziphuft_build(zd, l, 64, 0, (xadUINT16 *) Zipcplen3,
     (xadUINT16 *) Zipextra, &tl, &bl)))
     {
@@ -2002,7 +2056,11 @@ static void Zipexplode(struct ZipData *zd)
       return;
     }
     if(Zipget_tree(zd,l, 64))
+    {
+      Ziphuft_free(zd, tl);
+      Ziphuft_free(zd, tb);
       return;
+    }
     if(zd->Flags & 2)      /* true if 8K */
     {
       if((r = Ziphuft_build(zd, l, 64, 0, (xadUINT16 *) Zipcpdist8,
@@ -2043,7 +2101,10 @@ static void Zipexplode(struct ZipData *zd)
       return;
     }
     if((r = Zipget_tree(zd,l, 64)))
+    {
+      Ziphuft_free(zd, tl);
       return;
+    }
     if(zd->Flags & 2)      /* true if 8K */
     {
       if((r = Ziphuft_build(zd, l, 64, 0, (xadUINT16 *) Zipcpdist8, (xadUINT16 *) Zipextra, &td, &bd)))
@@ -2324,7 +2385,15 @@ XADUNARCHIVE(Zip)
             xadUINT32 i, w = 0;
             for(i = zd->ucsize; i && !zd->errcode; --i)
             {
-              zd->Slide[w++] = Zipgetbyte(zd);
+              xadINT32 c;
+
+              if((c = Zipgetbyte(zd)) == -1)
+              {
+                if(!zd->errcode)
+                  zd->errcode = XADERR_INPUT;
+                break;
+              }
+              zd->Slide[w++] = c;
               if(w >= ZIPWSIZE)
               {
                 Zipflush(zd, w);
@@ -2507,13 +2576,13 @@ static xadUINT8 GZipGetByte(struct GZipBuf *gb, struct xadMasterBase *xadMasterB
 
   if(!gb->err)
   {
-    if(gb->pos == 255)
+    if(gb->pos == gb->size)
     {
       if((size = ai->xai_InSize-ai->xai_InPos) > 255)
         size = 255;
       gb->size = size;
       gb->pos = 0;
-      gb->err = xadHookAccess(XADM XADAC_READ, size, gb->buf, ai);
+      gb->err = size ? xadHookAccess(XADM XADAC_READ, size, gb->buf, ai) : XADERR_INPUT;
     }
     if(!gb->err)
       res = gb->buf[gb->pos++];
@@ -2569,7 +2638,7 @@ XADGETINFO(GZip)
       {
         while((a = GZipGetByte(&gz->gb, xadMasterBase, ai)))
         {
-          if(fsize < 255)
+          if(csize < 255)
             gz->Comment[csize++] = a;
         }
         if(csize)
