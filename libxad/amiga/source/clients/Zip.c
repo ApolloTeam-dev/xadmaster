@@ -400,8 +400,8 @@ struct xadMasterBase *xadMasterBase)
     ZIPPI(fi)->CRC32 = EndGetI32(buf+i);
     i += 12;
     /* ZIP64: sizes of 64 bits, and only then another header follows here */
-    if(found == 2 && !EndGetI32(buf+i-4) && fi->xfi_CrunchSize
-    && buf[i+8] == 'P' && buf[i+9] == 'K')
+    if(found == 2 && !EndGetI32(buf+i-4) && (fi->xfi_CrunchSize
+    || (!EndGetI32(buf+i) && !EndGetI32(buf+i+4))) && buf[i+8] == 'P' && buf[i+9] == 'K')
     {
       fi->xfi_Size = EndGetI32(buf+i);
       if(EndGetI32(buf+i+4))
@@ -3013,7 +3013,7 @@ XADRECOGDATA(ZipEXE)
   for(i = 2; i < size-9; ++i)
   {
     if(data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4 &&
-    data[4] >= 10 && data[4] < 40 && !data[9])
+    data[4] >= 10 && data[4] < 64 && !data[9])
       return 1;
     ++data;
   }

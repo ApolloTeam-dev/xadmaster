@@ -86,6 +86,8 @@ struct Iso {
   xadUINT32 joliet;
   xadINT32  rock;               /* skipped bytes, -1: no Rock Ridge */
   struct IsoDir *first, *last;
+  struct xadFileInfo *lastfi;   /* added last, */
+  struct xadFileInfo *before;   /* and the last one before this directory */
   xadUINT8  *seen;              /* one bit per sector: directory read */
 
   /* of the entry */
@@ -95,6 +97,7 @@ struct Iso {
   xadUINT32 child;              /* sector of a moved directory */
   xadUINT32 moved, islink, packed;
   xadUINT32 rootpart;           /* the link starts with a / */
+  xadUINT32 lossy;              /* the name has characters we don't have */
   const xadUINT8 *date;         /* 7 bytes, or 17 characters */
   xadUINT8  datebuf[17], longdate;
 
@@ -130,11 +133,21 @@ static void addtext(struct Text *t, const xadUINT8 *s, xadUINT32 len)
   t->len += len;
 }
 
-/* Names from newer systems are UTF-8. When all of it is valid it becomes
-   Latin-1; else it is Latin-1 already. */
-static void fromutf8(struct Text *t)
+/* The Latin-1 character for one of Unicode, 0 when there is none */
+static xadUINT32 latin1(xadUINT32 c)
 {
-  xadUINT32 i, j, k, n, c;
+  if(c == 0x2018 || c == 0x2019) /* quotes and dashes of word processors */
+    return '\'';
+  if(c == 0x2013 || c == 0x2014)
+    return '-';
+  return c > 0xFF ? 0 : c;
+}
+
+/* Names from newer systems are UTF-8. When all of it is valid it becomes
+   Latin-1; else it is Latin-1 already. Returns 1 when characters are lost. */
+static xadUINT32 fromutf8(struct Text *t)
+{
+  xadUINT32 i, j, k, n, c, lossy = 0;
 
   for(k = 0; k < 2; ++k) /* first only look */
   {
@@ -147,11 +160,11 @@ static void fromutf8(struct Text *t)
         else if(c >= 0xE0 && c < 0xF0) { n = 2; c &= 0x0F; }
         else if(c >= 0xF0 && c < 0xF5) { n = 3; c &= 0x07; }
         else
-          return;
+          return 0;
         while(n--)
         {
           if(i >= t->len || (t->s[i] & 0xC0) != 0x80)
-            return;
+            return 0;
           c = (c << 6) | (t->s[i++] & 0x3F);
         }
         /* the Mac writes an accent as a character of its own */
@@ -165,7 +178,7 @@ static void fromutf8(struct Text *t)
             "\xC3\0\0\xD5\0\xE3\0\0\xF5\0\xD1\xF1",             /* tilde */
             "\xC4\xCB\xCF\xD6\xDC\xE4\xEB\xEF\xF6\xFC\0\0\0\0\0\xFF"
           };
-          xadUINT32 m = c == 0x308 ? 4 : c - 0x300, p;
+          xadUINT32 m = c == 0x308 ? 4 : c < 0x304 ? c - 0x300 : 5, p;
 
           if(k)
           {
@@ -184,14 +197,18 @@ static void fromutf8(struct Text *t)
           --j;
           continue;
         }
-        if(c > 0xFF)
+        if(c && !(c = latin1(c)))
+        {
           c = '_';
+          lossy = 1;
+        }
       }
       if(k)
         t->s[j] = c;
     }
   }
   t->len = j;
+  return lossy;
 }
 
 /* The system use fields of one record: SUSP and Rock Ridge */
@@ -354,7 +371,12 @@ static void isoname(struct Iso *d, const xadUINT8 *r)
     for(i = 0; i + 1 < n; i += 2)
     {
       c = (s[i] << 8) | s[i+1];
-      *t++ = c > 0xFF ? '_' : c;
+      if(c && !(c = latin1(c)))
+      {
+        c = '_';
+        d->lossy = 1;
+      }
+      *t++ = c;
     }
   }
   else
@@ -373,6 +395,51 @@ static void isoname(struct Iso *d, const xadUINT8 *r)
       --n;
   }
   d->name.len = n;
+}
+
+/* Two names that differ only in characters we don't have would be one file:
+   the next ones get a number, before the last dot. */
+static void uniquename(struct Iso *d, xadUINT32 plen)
+{
+  struct xadFileInfo *fi;
+  struct Text *t = &d->name;
+  xadUINT32 num = 0, alike, same, dot, i, v, tlen;
+  xadUINT8 tail[32], digits[12];
+
+  for(dot = t->len; dot && t->s[dot-1] != '.'; --dot)
+    ;
+  dot = dot > 1 && t->len - dot < sizeof(tail) ? dot - 1 : t->len;
+  tlen = t->len - dot;
+  if(t->len + sizeof(digits) > MAXNAME)
+    return;
+  memcpy(tail, t->s + dot, tlen);
+  for(;;)
+  {
+    alike = same = 0;
+    for(fi = d->before ? d->before->xfi_Next : d->ai->xai_FileInfo; fi;
+    fi = fi->xfi_Next)
+    {
+      const xadUINT8 *s = (const xadUINT8 *) fi->xfi_FileName + plen;
+
+      for(i = 0; i < t->len && s[i] == t->s[i]; ++i)
+        ;
+      if(i >= dot)
+        ++alike;
+      if(i == t->len && !s[i])
+        same = 1;
+    }
+    if(!same)
+      return;
+    num = num ? num + 1 : alike + 1; /* at once past those in use */
+    t->len = dot;
+    t->s[t->len++] = '~';
+    for(i = 0, v = num; v; v /= 10)
+      digits[i++] = '0' + v % 10;
+    while(i)
+      t->s[t->len++] = digits[--i];
+    memcpy(t->s + t->len, tail, tlen);
+    t->len += tlen;
+  }
 }
 
 static xadERROR addentry(struct Iso *d, struct IsoDir *dir, const xadUINT8 *r,
@@ -407,7 +474,7 @@ struct xadFileInfo **part)
 
   d->name.len = d->link.len = d->comment.len = 0;
   d->hasas = d->hasmode = d->child = d->moved = d->islink = d->packed = 0;
-  d->rootpart = d->longdate = 0;
+  d->rootpart = d->longdate = d->lossy = 0;
   d->date = r + DR_DATE;
   if(d->rock >= 0)
   {
@@ -423,7 +490,7 @@ struct xadFileInfo **part)
     }
     if(d->moved) /* it is listed where it belongs, with CL */
       return XADERR_OK;
-    fromutf8(&d->name);
+    d->lossy = fromutf8(&d->name);
     fromutf8(&d->link);
     if(d->child)
       flags |= DRF_DIR;
@@ -440,6 +507,8 @@ struct xadFileInfo **part)
 
   if(dir->fi)
     plen = strlen(dir->fi->xfi_FileName) + 1;
+  if(d->lossy)
+    uniquename(d, plen);
   if(plen + d->name.len > MAXPATH)
     return XADERR_ILLEGALDATA;
   n = plen + d->name.len + 1;
@@ -479,6 +548,7 @@ struct xadFileInfo **part)
     fi->xfi_OwnerUID = d->uid;
     fi->xfi_OwnerGID = d->gid;
     fi->xfi_UnixProtect = d->mode;
+    fi->xfi_Flags |= XADFIF_UNIXPROTECTION;
     xadConvertProtection(XADM XAD_PROTUNIX, d->mode, XAD_GETPROTAMIGA,
     (xadUINT32) &fi->xfi_Protection, TAG_DONE);
   }
@@ -516,6 +586,8 @@ struct xadFileInfo **part)
   /* after an error too: then the list has it, and it is freed with that */
   {
     xadERROR e = xadAddFileEntry(XADM fi, d->ai, TAG_DONE);
+
+    d->lastfi = fi;
     return err ? err : e;
   }
 }
@@ -526,6 +598,7 @@ static xadERROR readdir(struct Iso *d, struct IsoDir *dir)
   struct xadFileInfo *part = 0;
   xadERROR err, bad = XADERR_OK;
 
+  d->before = d->lastfi;
   do
   {
     /* a directory that is read twice would go on for ever */
@@ -713,7 +786,7 @@ XADGETINFO(ISO9660)
     xadFreeObjectA(XADM d, 0);
     ai->xai_PrivateClient = 0;
   }
-  return ai->xai_FileInfo ? XADERR_OK : err;
+  return err; /* no part of a list: the caller could not see that */
 }
 
 XADUNARCHIVE(ISO9660)
@@ -735,12 +808,14 @@ XADUNARCHIVE(ISO9660)
     n = left;
     if(d->stride != SECTOR && n > SECTOR)
       n = SECTOR;
+    else if(n > 0x40000000) /* the hook has a signed size */
+      n = 0x40000000;
     if(pos != ai->xai_InPos)
       err = xadHookAccess(XADM XADAC_INPUTSEEK, pos - ai->xai_InPos, 0, ai);
     if(!err)
       err = xadHookAccess(XADM XADAC_COPY, n, 0, ai);
     left -= n;
-    ++sector;
+    sector += (n + SECTOR-1) / SECTOR;
   }
   return err;
 }
