@@ -23,6 +23,7 @@
 */
 
 #include "xadClient.h"
+#include "fastbits.h"
 #define XADIOGETBITSHIGH
 #define XADIOGETBITSLOW
 #include "xadIO.c"
@@ -1916,6 +1917,136 @@ static void LHAdecode_start_lz5(struct LhADecrData *dat)
 
 /**************************************************************************************************/
 
+/* Decodes -lh4- to -lh8- as long as the block goes on, 32 bits can be read at
+   once and a whole match fits in the buffers. Block headers, the ends and all
+   errors are for the normal functions. Output buffer and window are the same
+   memory, see LhA_Decrunch(). Uses the fields of dat like the functions above:
+   16 bits in bitbuf, the next "bitcount" bits in subbitbuf. */
+#define LHAREFILL {b|=xadGet32M(p)>>k;p+=(31-k)>>3;k|=24;}
+#define LHADUMPBITS(n) {b<<=(n);k-=(n);}
+
+XADINNERLOOP void LHAdecode_fast(struct LhADecrData *dat, xadUINT32 ringsize)
+{
+  struct xadInOut *io = dat->io;
+  xadUINT32 b, k, j, n, np, avail;
+  const xadUINT8 *p, *pstart, *pend, *s;
+  xadUINT8 *text = (xadUINT8 *) dat->text, *q, *qend, *qstart;
+  xadUINT16 blocksize = dat->d.st.blocksize;
+
+  /* input that is in the buffer and belongs to the file */
+  avail = io->xio_InBufferSize - io->xio_InBufferPos;
+  if(avail > io->xio_InSize)
+    avail = io->xio_InSize;
+  /* output up to the end of the window or the file */
+  n = ringsize - dat->loc;
+  if(n > io->xio_OutSize)
+    n = io->xio_OutSize;
+  if(avail <= 24 || n <= 32 + MAXMATCH || io->xio_Error)
+    return;
+
+  p = pstart = io->xio_InBuffer + io->xio_InBufferPos;
+  pend = p + avail - 24;
+  q = qstart = text + dat->loc;
+  qend = q + n - 32 - MAXMATCH;
+  np = dat->d.st.np;
+  b = ((xadUINT32) dat->bitbuf << 16) | ((xadUINT32) dat->subbitbuf << 8);
+  k = 16 + dat->bitcount;
+  if(!dat->d.st.c_len[dat->d.st.c_table[b >> 20]])
+    return; /* only one code: it takes no bits, so no refill checks the space */
+
+  while(blocksize)
+  {
+    if(k < 16)
+    {
+      if(p > pend || q > qend)
+        break;
+      LHAREFILL
+    }
+    --blocksize;
+
+    j = dat->d.st.c_table[b >> 20];
+    if(j >= NC)
+    {
+      n = b << 12;
+      do
+      {
+        j = (n & 0x80000000) ? dat->d.st.right[j] : dat->d.st.left[j];
+        n <<= 1;
+      } while(j >= NC);
+    }
+    n = dat->d.st.c_len[j];
+    LHADUMPBITS(n)
+    if(j <= UCHAR_MAX)
+    {
+      *q++ = j;
+      continue;
+    }
+    avail = j - (UCHAR_MAX + 1 - THRESHOLD); /* length */
+
+    if(k < 16)
+      LHAREFILL
+    j = dat->d.st.pt_table[b >> 24];
+    if(j >= np)
+    {
+      n = b << 8;
+      do
+      {
+        j = (n & 0x80000000) ? dat->d.st.right[j] : dat->d.st.left[j];
+        n <<= 1;
+      } while(j >= np);
+    }
+    n = dat->d.st.pt_len[j];
+    LHADUMPBITS(n)
+    if(j > 1)
+    {
+      if(k < --j)
+        LHAREFILL
+      n = (1 << j) + (b >> (32 - j));
+      LHADUMPBITS(j)
+      j = n;
+    }
+
+    n = avail;
+    j = (q - text - j - 1) & (ringsize - 1);
+    s = text + j;
+    if((j = ringsize - j) < n) /* goes on at the start of the window */
+    {
+      n -= j;
+      do
+        *q++ = *s++;
+      while(--j);
+      s = text;
+    }
+    do
+      *q++ = *s++;
+    while(--n);
+
+    if(p > pend || q > qend)
+      break;
+  }
+
+  /* back to 16 to 24 bits */
+  if(k < 16)
+    LHAREFILL
+  while(k > 24)
+  {
+    k -= 8;
+    --p;
+  }
+  dat->bitbuf = b >> 16;
+  dat->bitcount = k - 16;
+  dat->subbitbuf = (b >> 8) & (0xFF00 >> (k - 16));
+
+  n = p - pstart;
+  io->xio_InBufferPos += n;
+  io->xio_InSize -= n;
+  n = q - qstart;
+  io->xio_OutBufferPos = dat->loc + n;
+  io->xio_OutSize -= n;
+  dat->loc += n;
+  dat->d.st.blocksize = blocksize;
+}
+
 static void LhAUnRegister(struct xadInOut *io, xadUINT32 size)
 {
   xadUINT32 j;
@@ -2007,8 +2138,15 @@ static xadINT32 LhA_Decrunch(struct xadInOut *io, xadUINT32 Method)
       xadSTRPTR text;
       xadINT32 i, c, offset;
       xadUINT32 dicsiz;
+      xadUINT8 *outbuf = io->xio_OutBuffer;
+      xadUINT32 outbufsize = io->xio_OutBufferSize;
 
       dicsiz = 1 << dd->DicBit;
+      /* The window is the output buffer too. A larger one than the dictionary
+         means fewer and larger writes. */
+      if(Method == LZHUFF5_METHOD)
+        while(dicsiz < 0x8000 && dicsiz < io->xio_OutSize)
+          dicsiz <<= 1;
       offset = (Method == LARC_METHOD || Method == PMARC2_METHOD) ? 0x100 - 2 : 0x100 - 3;
 
       if((text = dd->text = xadAllocVec(XADM dicsiz, XADMEMF_PUBLIC|XADMEMF_CLEAR)))
@@ -2016,16 +2154,27 @@ static xadINT32 LhA_Decrunch(struct xadInOut *io, xadUINT32 Method)
 /*      if(Method == LZHUFF1_METHOD || Method == LZHUFF2_METHOD || Method == LZHUFF3_METHOD ||
         Method == LZHUFF6_METHOD || Method == LARC_METHOD || Method == LARC5_METHOD)
 */
-          memset(text, ' ', (size_t) dicsiz);
+          memset(text+dicsiz-(1<<dd->DicBit), ' ', (size_t) 1<<dd->DicBit);
+
+        /* written bytes land at text[loc]: both positions run in step */
+        io->xio_OutBuffer = (xadUINT8 *) text;
+        io->xio_OutBufferSize = dicsiz;
 
         DecodeStart(dd);
         --dicsiz; /* now used with AND */
         while(!(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)))
         {
+          if(DecodeC == LHAdecode_c_st1 && dd->d.st.blocksize)
+          {
+            if(io->xio_OutBufferPos > dicsiz)
+              xadIOWriteBuf(io); /* loc is 0 again already */
+            LHAdecode_fast(dd, dicsiz + 1);
+          }
           c = DecodeC(dd);
           if(c <= UCHAR_MAX)
           {
-            text[dd->loc++] = xadIOPutChar(io, c);
+            xadIOPutChar(io, c);
+            dd->loc++;
             dd->loc &= dicsiz;
             dd->count++;
           }
@@ -2036,12 +2185,15 @@ static xadINT32 LhA_Decrunch(struct xadInOut *io, xadUINT32 Method)
             dd->count += c;
             while(c--)
             {
-              text[dd->loc++] = xadIOPutChar(io, text[i++ & dicsiz]);
+              xadIOPutChar(io, text[i++ & dicsiz]);
+              dd->loc++;
               dd->loc &= dicsiz;
             }
           }
         }
-        err = io->xio_Error;
+        err = xadIOWriteBuf(io);
+        io->xio_OutBuffer = outbuf;
+        io->xio_OutBufferSize = outbufsize;
         xadFreeObjectA(XADM text, 0);
       }
       else
@@ -2068,7 +2220,7 @@ XADUNARCHIVE(LhA)
   {
     struct xadInOut *io;
 
-    if((io = xadIOAlloc(XADIOF_ALLOCINBUFFER|XADIOF_ALLOCOUTBUFFER|XADIOF_NOCRC32|XADIOF_NOINENDERR, ai, xadMasterBase)))
+    if((io = xadIOAlloc(XADIOF_ALLOCINBUFFER|XADIOF_NOCRC32|XADIOF_NOINENDERR, ai, xadMasterBase)))
     {
       io->xio_InSize = fi->xfi_CrunchSize;
       io->xio_OutSize = fi->xfi_Size;
