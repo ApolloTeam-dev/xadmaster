@@ -24,6 +24,9 @@ version.
 New: RAR 3 to 5 and 7z, solid, encrypted and in several parts. Zip, LhA and
 LZX take 4 to 12%% less time. Damaged archives give an error.
 
+Restart the V4 after installing it, and after going back: the library in
+memory stays in use until then.
+
 Use from the Shell:
   xadUnFile archive drawer
   xadUnFileM part1 part2 part3 DEST=drawer    (archives in several parts)
