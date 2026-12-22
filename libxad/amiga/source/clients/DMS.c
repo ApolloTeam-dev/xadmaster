@@ -385,7 +385,7 @@ static xadINT32 DMSUnpQUICK(xadSTRPTR *res, xadUINT32 size, struct DMSData *d, s
 
   DMSinitbitbuf(in, d);
   outend = out + size;
-  while (out < outend)
+  while (out < outend && !err)
   {
     if(DMSGETBITS(1))
     {
@@ -431,7 +431,7 @@ static xadINT32 DMSUnpMEDIUM(xadSTRPTR *res, xadUINT32 size, struct DMSData *d, 
   DMSinitbitbuf(in, d);
   outend = out + size;
 
-  while(out < outend)
+  while(out < outend && !err)
   {
     if(DMSGETBITS(1))
     {
@@ -598,7 +598,7 @@ static xadINT32 DMSUnpDEEP(xadSTRPTR *res, xadUINT32 size, struct DMSData *d, st
   DMSinitbitbuf(in, d);
   outend = out + size;
 
-  while(out < outend)
+  while(out < outend && !err)
   {
     c = DMSDecodeChar(d);
     if(c < 256)
@@ -749,7 +749,9 @@ static xadUINT16 DMSdecode_c(struct DMSData *d)
       else
         j = d->left[j];
       m >>= 1;
-    } while (j >= DMSN1);
+    } while (j >= DMSN1 && m);
+    if(j >= DMSN1 || d->c_len[j] < 12)
+      return 0; /* damaged, the checksum will tell */
     DMSDROPBITS(d->c_len[j] - 12);
   }
   return j;
@@ -776,7 +778,9 @@ static xadUINT16 DMSdecode_p(struct DMSData *d)
       else
         j = d->left[j];
       m >>= 1;
-    } while (j >= d->np);
+    } while (j >= d->np && m);
+    if(j >= d->np || d->pt_len[j] < 8)
+      return 0;
     DMSDROPBITS(d->pt_len[j] - 8);
   }
 
@@ -799,6 +803,8 @@ static xadUINT16 DMSread_tree_c(struct DMSData *d)
 
   n = DMSGETBITS(9);
   DMSDROPBITS(9);
+  if(n > 510) /* more than there is room for: damaged */
+    return 1;
   if(n > 0)
   {
     for(i=0; i<n; i++)
@@ -815,6 +821,8 @@ static xadUINT16 DMSread_tree_c(struct DMSData *d)
   {
     n = DMSGETBITS(9);
     DMSDROPBITS(9);
+    if(n >= DMSN1)
+      return 1;
     for(i=0; i<510; i++)
       d->c_len[i] = 0;
     for(i=0; i<4096; i++)
@@ -829,6 +837,8 @@ static xadUINT16 DMSread_tree_p(struct DMSData *d)
 
   n = DMSGETBITS(5);
   DMSDROPBITS(5);
+  if(n > d->np)
+    return 1;
   if(n > 0)
   {
     for(i=0; i<n; i++)
@@ -845,6 +855,8 @@ static xadUINT16 DMSread_tree_p(struct DMSData *d)
   {
     n = DMSGETBITS(5);
     DMSDROPBITS(5);
+    if(n >= d->np)
+      return 1;
     for(i=0; i<d->np; i++)
       d->pt_len[i] = 0;
     for (i=0; i<256; i++)
@@ -1020,7 +1032,10 @@ struct xadMasterBase *xadMasterBase, xadSTRPTR *res, struct DMSData *d)
 
   switch(t->CModeTrk)
   {
-  case DMSCOMP_NOCOMP: break;
+  case DMSCOMP_NOCOMP:
+    if(upsize > cmode)
+      err = XADERR_ILLEGALDATA;
+    break;
   case DMSCOMP_SIMPLE: err = DMSUnpRLE(res, upsize, xadMasterBase); break;
   case DMSCOMP_QUICK:
     if(!(err = DMSUnpQUICK(res, rtsize, d, xadMasterBase)))
@@ -1039,8 +1054,13 @@ struct xadMasterBase *xadMasterBase, xadSTRPTR *res, struct DMSData *d)
       err = DMSUnpHEAVY(res, rtsize, t->CFlag & ~DMSCFLAG_HEAVY2, d, xadMasterBase);
     else
       err = DMSUnpHEAVY(res, rtsize, t->CFlag | DMSCFLAG_HEAVY2, d, xadMasterBase);
-    if(t->CFlag & DMSCFLAG_HEAVYRLE && !err)
-      err = DMSUnpRLE(res, upsize, xadMasterBase);
+    if(!err)
+    {
+      if(t->CFlag & DMSCFLAG_HEAVYRLE)
+        err = DMSUnpRLE(res, upsize, xadMasterBase);
+      else if(upsize > rtsize)
+        err = XADERR_ILLEGALDATA;
+    }
     break;
   default: err = XADERR_DECRUNCH; break;
   }
@@ -1336,6 +1356,8 @@ XADGETINFO(DMS)
         if(!(err = xadHookAccess(XADM XADAC_READ, sizeof(struct DMSTrack), &t, ai)) &&
         !(err = testDMSTrack(&t, xadMasterBase)) && EndGetM16(t.TrackNumber) == DMSTRTYPE_FILENAME)
         {
+          xadUINT32 namesize = EndGetM16(t.UnpackedSize);
+
           if(!(fi = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO,
           XAD_OBJNAMESIZE, EndGetM16(t.UnpackedSize)+1, TAG_DONE)))
             return XADERR_NOMEMORY;
@@ -1362,7 +1384,13 @@ XADGETINFO(DMS)
                   xadUINT8 prot[4];
                   xadUINT8 date[12];
                   } inf;
+                xadSTRPTR nameend = fi->xfi_FileName + namesize;
 
+                if(namesize <= sizeof(struct FMSInfo))
+                {
+                  xadFreeObjectA(XADM fi, 0);
+                  return XADERR_ILLEGALDATA;
+                }
                 xadCopyMem(XADM fi->xfi_FileName, (xadPTR) &inf,
                 sizeof(struct FMSInfo));
                 fi->xfi_FileName += sizeof(struct FMSInfo);
@@ -1374,6 +1402,11 @@ XADGETINFO(DMS)
                 {
                   fi->xfi_Comment = fi->xfi_FileName+1;
                   fi->xfi_FileName += (fi->xfi_FileName[0]&0x7F)+1;
+                  if(fi->xfi_FileName >= nameend)
+                  {
+                    xadFreeObjectA(XADM fi, 0);
+                    return XADERR_ILLEGALDATA;
+                  }
                 }
                 *(fi->xfi_FileName++) = 0; /* clear size (make C pointer) */
               }
