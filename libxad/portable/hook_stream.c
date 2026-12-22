@@ -57,7 +57,8 @@ FUNCHOOK(InHookStream)
   switch(param->xhp_Command)
   {
   case XADHC_READ:
-    if(param->xhp_DataPos + param->xhp_BufferSize > ai->xaip_InSize)
+    if(param->xhp_BufferSize > ai->xaip_InSize
+    || param->xhp_DataPos > ai->xaip_InSize - param->xhp_BufferSize)
       err = XADERR_INPUT;
     else if(param->xhp_BufferPtr)
     {
@@ -186,7 +187,7 @@ FUNCHOOK(OutHookStream)
       for(i = 0; i < 5; ++i)
         sp->ti[i].ti_Tag = TAG_IGNORE;
 
-      ti = ti2 = ai->xaip_InArcInfo;
+      ti = ti2 = ai->xaip_OutArcInfo;
       while((ti2 = NextTagItem(&ti)))
       {
         switch(ti2->ti_Tag)

@@ -128,7 +128,9 @@ XADUNARCHIVE(DCS)
           err = XADERR_ILLEGALDATA;
         else
         {
-          if(!(err = xadHookAccess(XADM XADAC_READ, EndGetM16(dat+4), mem2, ai)))
+          if(EndGetM16(dat+4) > 512*22+2000)
+            err = XADERR_ILLEGALDATA;
+          else if(!(err = xadHookAccess(XADM XADAC_READ, EndGetM16(dat+4), mem2, ai)))
           {
             xadSTRPTR pwd;
             xadSTRING password[101];

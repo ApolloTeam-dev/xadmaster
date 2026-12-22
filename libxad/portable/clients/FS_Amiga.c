@@ -373,10 +373,11 @@ XADGETINFO(FSAmiga)
   xadSTRPTR b1;
   xadUINT32 i;
 
-  if(ai->xai_InSize < 2048)
-    return XADERR_FILESYSTEM;
-
   ii = ai->xai_ImageInfo;
+
+  if(ai->xai_InSize < 2048 || ii->xii_SectorSize < 512
+  || ii->xii_SectorSize > 65536 || (ii->xii_SectorSize & 3))
+    return XADERR_FILESYSTEM;
 
   if((b1 = (xadSTRPTR) xadAllocVec(XADM (ii->xii_SectorSize*2)+((ii->xii_NumSectors+7)>>3),XADMEMF_PUBLIC|XADMEMF_CLEAR)))
   {
@@ -533,6 +534,8 @@ XADUNARCHIVE(FSAmiga)
 
   blksize = ai->xai_ImageInfo->xii_SectorSize;
   size = ai->xai_CurFile->xfi_Size;
+  if(size > ai->xai_InSize)
+    return XADERR_ILLEGALDATA;
 
   if((buf = (xadSTRPTR) xadAllocVec(XADM blksize*11, XADMEMF_PUBLIC)))
   {

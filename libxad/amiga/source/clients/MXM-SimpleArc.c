@@ -72,7 +72,8 @@ XADGETINFO(MXMSimpleArc)
       j = ai->xai_InPos;
       if(!(i = strlen((char *)sd.Name)))
         break; /* last entry */
-      if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, sd.SkipSize-24, 0, ai)))
+      if(!(err = (xadINT32) sd.SkipSize < 0 ? XADERR_ILLEGALDATA :
+      xadHookAccess(XADM XADAC_INPUTSEEK, sd.SkipSize-24, 0, ai)))
       {
         if((fi2 = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO,
         XAD_OBJNAMESIZE, i, TAG_DONE)))

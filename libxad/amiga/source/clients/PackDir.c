@@ -188,7 +188,7 @@ ASM(LONG) PackDir_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
 
   /* read the file header */
-  if ((err = xadHookAccess(XADAC_READ, 9, buf, ai))) return err;
+  if ((err = xadHookAccess(XADAC_READ, 9, buf, ai))) goto exit_handler;
   /* get compression mode */
   ai->xai_PrivateClient = (APTR) EndGetI32(&buf[5]); /* LZW MAXBITS - 12 */
 
@@ -234,7 +234,8 @@ ASM(LONG) PackDir_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         if (fi) {
           fi->xfi_Size       = EndGetI32(&buf[8]);
           fi->xfi_CrunchSize = EndGetI32(&buf[20]);
-          fi->xfi_Flags      = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD;
+          fi->xfi_Flags      = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD |
+                               XADFIF_XADSTRFILENAME;
           fi->xfi_DataPos    = offset + 24;
 
           /* -1 = data not compressed */
@@ -309,13 +310,16 @@ ASM(LONG) PackDir_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
           fi->xfi_FileName = xadConvertNameA(CHARSET_HOST, &state->tags[0]);
           if (!fi->xfi_FileName) {
+            xadFreeObjectA((APTR) fi, NULL);
             err = XADERR_NOMEMORY;
             goto exit_handler;
           }
 
           /* add the file */
-          offset += 24 + fi->xfi_CrunchSize;
           err = xadAddFileEntryA(fi, ai, NULL);
+          if (!err && fi->xfi_CrunchSize > ai->xai_InSize - offset - 24)
+            err = XADERR_INPUT;
+          offset += 24 + fi->xfi_CrunchSize;
         }
         else {
           err = XADERR_NOMEMORY;
@@ -323,6 +327,10 @@ ASM(LONG) PackDir_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         break;
       case 1:
         /* directory object */
+        if (depth + 1 >= MAX_DEPTH) {
+          err = XADERR_DATAFORMAT;
+          break;
+        }
         offset += 20; /* directory header size */
         state->numobjs[++depth] = EndGetI32(&buf[8]);
         break;
@@ -406,9 +414,10 @@ ASM(LONG) PackDir_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   bitbuf  = 0;
 
   /* allocate LZW tables */
+  if ((ULONG) ai->xai_PrivateClient > 4) return XADERR_ILLEGALDATA;
   maxcodes = 1 << (((ULONG) ai->xai_PrivateClient) + 12); /* LZW MAXBITS */
-  prefix = xadAllocVec(sizeof(ULONG) * (maxcodes+1), 0);
-  suffix = xadAllocVec(sizeof(UBYTE) * (maxcodes+1), 0);
+  prefix = xadAllocVec(sizeof(ULONG) * (maxcodes+1), XADMEMF_CLEAR);
+  suffix = xadAllocVec(sizeof(UBYTE) * (maxcodes+1), XADMEMF_CLEAR);
   stack  = xadAllocVec(sizeof(UBYTE) * (maxcodes+1), 0);
   if (!prefix || !suffix || !stack) {
     err = XADERR_NOMEMORY;
@@ -491,6 +500,10 @@ ASM(LONG) PackDir_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
       /* go through table entries back to the root */
       while (code > clearcode) {
         WORD code2;
+        if (stackp >= &stack[maxcodes]) {
+          err = XADERR_ILLEGALDATA;
+          goto exit_handler;
+        }
         code2 = code;
         if (code == prefix[code]) {
           D(("search: circular table entry detected\n"))

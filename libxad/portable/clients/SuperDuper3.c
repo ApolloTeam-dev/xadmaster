@@ -72,6 +72,8 @@ XADGETINFO(SuperDuper3)
   {
     if((err = xadHookAccess(XADM XADAC_READ, 36, data, ai)))
       return err;
+    if((xadUINT32) EndGetM32(data+4)-28 > ai->xai_InSize-ai->xai_InPos)
+      return XADERR_ILLEGALDATA;
     if((err = xadHookAccess(XADM XADAC_INPUTSEEK, (xadUINT32) EndGetM32(data+4)-28, 0, ai)))
       return err;
     ++num;

@@ -1,3 +1,48 @@
+# xadmaster 13 for the Apollo V4
+
+xadmaster.library unpacks archives and disk images for other programs. This
+repository brings it to ApolloOS on the Apollo V4 (68080), built with GCC.
+Progress: [ROADMAP.md](ROADMAP.md). It is a test version, not a release.
+
+## Building
+
+Needs ApolloCrossDev with GCC-6.50-Dev.
+
+    make -C apollo
+
+This gives, in `apollo/build/`:
+
+| Drawer | Contents |
+|---|---|
+| `xadmaster.library` | the library, with Zip, gzip, LhA, LZX, Tar and bzip2 inside |
+| `xad/` | 28 clients for LIBS:xad. HA, MS-TNEF, TR-DOS, ar and bzip are GPL and stay separate files |
+| `C/` | xadUnFile, xadUnDisk, xadUnTar, xadList, xadLibInfo |
+
+### With XPK
+
+Some disk archives hold data packed with XPK. Reading those needs the XPK
+developer headers at build time. They are not in this repository, because their
+licence allows only non-commercial distribution. Get `xpk_Develop.lha` from
+Aminet (`util/pack/xpk_Develop.lha`), unpack it, and build with
+
+    make -C apollo OUT=build-xpk XPK=-I<path>/xpk_Develop/Include/C
+
+Use another `OUT` than for a build without XPK: a change of flags does not
+rebuild files by itself. On the V4 such a build also needs
+`xpkmaster.library` in LIBS:, which ApolloOS R10 does not ship. Without the
+headers everything else works, and XPK-packed data gives an error.
+
+### Test archives
+
+`apollo/tests/mktests.py OUTDIR` writes 45 archives and disk images for 20
+clients with a checksum for everything that must come out, and damaged copies
+of them.
+
+## About the source
+
+The text below is from the Amiga source this repository started from
+(<https://github.com/Hagbard-Celin/xadmaster_Amiga_68k>).
+
 Firstly, I'm not the right person to maintain this. The mathematics of compression is way over my head.
 This version exists only because of my personal need. And the fact that I would feel bad about myself if I sat on a working version, and did not share it.
 And my only criteria for success is that it compiles/runs, and does not fill my serial-log with muForce/PatchWork hits.

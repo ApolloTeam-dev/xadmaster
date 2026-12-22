@@ -136,6 +136,7 @@ XADGETINFO(Cpio)
   !(err = xadHookAccess(XADM XADAC_READ, ch.ch_Magic[5] == '7' ?
   sizeof(struct CpioHeaderExt) : sizeof(struct CpioHeaderNorm), &ch.ch_Data, ai)))
   {
+    ok = 1;
     if(ch.ch_Magic[5] == '7')
     {
       a = cpio_octtonum((xadSTRPTR) ch.ch_Data.ch_Ext.ch_NameSize, 6, &ok);
@@ -162,6 +163,8 @@ XADGETINFO(Cpio)
         size = cpio_hextonum((xadSTRPTR) ch.ch_Data.ch_Norm.ch_Size, 8, &ok);
         type = cpio_hextonum((xadSTRPTR) ch.ch_Data.ch_Norm.ch_Mode, 8, &ok);
       }
+      if(size < 0) /* would seek back to the same header */
+        ok = 0;
       if(ok)
       {
         b = UP_ISLNK(type) ? size+1 : 0;

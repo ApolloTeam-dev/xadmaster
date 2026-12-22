@@ -23,11 +23,19 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+#ifdef XAD_NO_XPK /* built without the XPK developer headers */
+static xadERROR xpkDecrunch(xadUINT8 **str, xadUINT32 *size,
+struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
+{
+  *str = 0; *size = 0;
+  return XADERR_NOTSUPPORTED;
+}
+#else
+
 #include <proto/xpkmaster.h>
 #include <proto/xadmaster.h>
 #include <proto/exec.h>
 
-extern struct ExecBase *SysBase;
 
 static xadERROR GetXpkError(xadINT32 err)
 {
@@ -60,6 +68,7 @@ decrunched file in *str and the size in *size */
 static xadERROR xpkDecrunch(xadUINT8 **str, xadUINT32 *size,
 struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
 {
+  struct ExecBase *SysBase = xadMasterBase->xmb_SysBase;
   struct Library *XpkBase;
   xadUINT32 buf[2];
   xadERROR err;
@@ -79,7 +88,10 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
   
     if(!(err = xadHookAccess(XADAC_READ, 8, buf, ai)))
     {
-      if((mem = xadAllocVec(buf[1]+8, XADMEMF_PUBLIC)))
+      if(buf[0] != 0x58504B46 || buf[1] < 28
+      || buf[1] > ai->xai_InSize - ai->xai_InPos)
+        err = XADERR_ILLEGALDATA;
+      else if((mem = xadAllocVec(buf[1]+8, XADMEMF_PUBLIC)))
       {
         if(!(err = xadHookAccess(XADAC_READ, buf[1], mem+2, ai)))
         {
@@ -89,7 +101,7 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
           mem[1] = buf[1];
 
           if(!XpkExamineTags(&xfib, XPK_InBuf, mem,
-          XPK_InLen, buf[1]+8, TAG_DONE))
+          XPK_InLen, buf[1]+8, TAG_DONE) && xfib.xf_ULen <= 0x7FFFFFFF)
           {
             xadUINT8 *mem2;
 
@@ -108,6 +120,8 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
                 xadFreeObjectA(mem2, 0); *str = 0; *size = 0;
               }
             }
+            else
+              err = XADERR_NOMEMORY;
           }
           else
             err = XADERR_ILLEGALDATA;
@@ -127,5 +141,7 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
 
   return err;
 }
+
+#endif /* XAD_NO_XPK */
 
 #endif /* XADMASTER_XADXPK_C */

@@ -96,7 +96,10 @@ XADGETINFO(LhF)
           xd.xd_Micros = 0;
           xadConvertDates(XADM XAD_DATEXADDATE, &xd, XAD_GETDATEXADDATE,
           &fi2->xfi_Date, TAG_DONE);
-          err = xadHookAccess(XADM XADAC_INPUTSEEK, ld.CrunchSize, 0, ai);
+          if(ld.CrunchSize > ai->xai_InSize - ai->xai_InPos)
+            err = XADERR_INPUT;
+          else
+            err = xadHookAccess(XADM XADAC_INPUTSEEK, ld.CrunchSize, 0, ai);
         }
 
         if(!err)
@@ -136,7 +139,7 @@ XADRECOGDATA(LhF)
 #define LHFWINDOWSIZE   0x8000
 
 struct LhFDecrunch {
-  xadINT16              backstack[20];
+  xadINT16              backstack[24];
   xadINT16              stackdata[256];
   xadINT32              leftwinsize;
   xadSTRPTR             windowpos;
@@ -232,6 +235,16 @@ static xadINT32 LHFsub1(struct LhFDecrunch *lhd, xadINT16 *p, xadINT8 *q, xadINT
 {
   xadINT16 data[32], *r = data+16, *s = data, *t = lhd->data0, *u;
   xadINT16 i = 0, j = 0, k = 0, l = maxbits-1, m, n, o;
+
+  {
+    xadUINT32 sum = 0;
+
+    for(i = 0; i < 16; ++i)
+      sum += (xadUINT32) (xadUINT16) t[i] << (15-i);
+    if(sum != 0x10000) /* the codes must fill the table exactly */
+      return XADERR_ILLEGALDATA;
+    i = 0;
+  }
 
   m = (1<<l);
   n = (m<<1);
@@ -342,7 +355,7 @@ static xadINT32 LHFsub2(struct LhFDecrunch *lhd, xadINT16 bits, xadINT16 maxbits
       return XADERR_ILLEGALDATA;
     lhd->data1[i] = 0;
     for(bits = 0; bits < 256; ++bits)
-      lhd->stackdata[i] = i;
+      lhd->stackdata[bits] = i;
     return 0;
   }
   else if(i >= maxbits)
@@ -358,8 +371,10 @@ static xadINT32 LHFsub2(struct LhFDecrunch *lhd, xadINT16 bits, xadINT16 maxbits
       {
         k = LHFgetbits(lhd, 1);
         j += k;
-      } while(k);
+      } while(k && j <= 16);
       k = j;
+      if(k > 16)
+        return XADERR_ILLEGALDATA;
     }
     *d = k;
     if(*(d++) > 0)
@@ -396,6 +411,8 @@ static xadINT32 DecrunchLhF(struct LhFDecrunch *lhd)
       p = lhd->data2;
       do
       {
+        if(p > lhd->data2 + 2560 - 135)
+          return XADERR_ILLEGALDATA;
         k = lhd->bitbuf >> 24;
         if((k = lhd->stackdata[k]) < 0)
         {
@@ -421,8 +438,10 @@ static xadINT32 DecrunchLhF(struct LhFDecrunch *lhd)
           else
           {
             k = LHFgetbits(lhd, 3) + 3;
-            l = *(p-1);
-            lhd->data0[l-1] += k--;
+            l = p > lhd->data2 ? *(p-1) : 0;
+            if(l > 0)
+              lhd->data0[l-1] += k;
+            --k;
           }
           do
           {
@@ -436,9 +455,11 @@ static xadINT32 DecrunchLhF(struct LhFDecrunch *lhd)
             ++lhd->data0[k-1];
         }
       } while(j--);
-      while(!*(--p))
+      while(p > lhd->data2 && !*(--p))
         ;
       n = p-lhd->data2;
+      if(n > 511) /* the values have 9 bits */
+        return XADERR_ILLEGALDATA;
       if((k = LHFsub1(lhd, lhd->data3, lhd->data2, n, 12)))
         return k;
     }

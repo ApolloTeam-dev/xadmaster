@@ -158,8 +158,7 @@ static const xadUINT16 d_code_len[256] = {
 
 struct LhData {
   xadUINT16 freq[SizeTable+1];
-  xadINT16 par_back[AnzChar];
-  xadINT16 parent[SizeTable];
+  xadINT16 parent[AnzChar+SizeTable]; /* used from -AnzChar on */
   xadINT16 son[SizeTable];
 };
 
@@ -168,7 +167,7 @@ static void Update(struct LhData *dat, xadINT16 pos)
   xadINT16 i, j, k, l;
   xadUINT16 *freq;
 
-  i = dat->parent[pos];
+  i = dat->parent[AnzChar+pos];
 
   do
   {
@@ -188,17 +187,17 @@ static void Update(struct LhData *dat, xadINT16 pos)
       dat->freq[i] = *freq;             /* freq(knot1)=freq(knot2) */
       *freq = j;                        /* freq(knot2)=freq(knot1) */
       if((j = dat->son[i]) >= 0)        /* wenn der l-sohn vom old knot ein code ist */
-        dat->parent[j+1] = k;           /* dann neuer r-Vater=new knot */
-      dat->parent[j] = k;               /* jf. neuer l-vater=new knot */
+        dat->parent[AnzChar+j+1] = k;           /* dann neuer r-Vater=new knot */
+      dat->parent[AnzChar+j] = k;               /* jf. neuer l-vater=new knot */
       if((l = dat->son[k]) >= 0)        /* wenn der l-sohn vom new knot ein code ist */
-        dat->parent[l+1] = i;           /* dann neuer r-Vater=old knot */
+        dat->parent[AnzChar+l+1] = i;           /* dann neuer r-Vater=old knot */
       dat->son[k] = j;                  /* l-sohn(new knot)=l-sohn(old k) */
-      dat->parent[l] = i;               /* l-vater von sohn vom new knot = old knot */
+      dat->parent[AnzChar+l] = i;               /* l-vater von sohn vom new knot = old knot */
       dat->son[i] = l;                  /* l-sohn vom old knot= l-sohn vom new knot */
-      i = dat->parent[k];               /* vater holen */
+      i = dat->parent[AnzChar+k];               /* vater holen */
     }
     else
-      i = dat->parent[i];               /* vater holen */
+      i = dat->parent[AnzChar+i];               /* vater holen */
   } while(i);                           /* bis Root erreicht ist. */
 }
 
@@ -215,7 +214,7 @@ static void InitFreqTree(struct LhData *dat)
   {
     dat->freq[i] = 1;                   /* Häufigkeit = 1 */
     dat->son[i] = j--;                  /* leafs = SizeTable. SizeTable.+1.. */
-    dat->parent[-i-1] = k++;            /* parentpointer initialisieren (T*2) */
+    dat->parent[AnzChar+-i-1] = k++;            /* parentpointer initialisieren (T*2) */
   }
 
   k = 0;
@@ -224,12 +223,12 @@ static void InitFreqTree(struct LhData *dat)
   {
     dat->freq[j] = dat->freq[k] + dat->freq[k+1];
     dat->son[j] = k;                                    /* SONeinträge (ab AnzChar.) */
-    dat->parent[k] = dat->parent[k+1] = j++;            /* Parenteinträge (ab 0.) */
+    dat->parent[AnzChar+k] = dat->parent[AnzChar+k+1] = j++;            /* Parenteinträge (ab 0.) */
     k += 2;
   }
 
   dat->freq[SizeTable] = 0xFFFF;
-  dat->parent[Root] = 0;
+  dat->parent[AnzChar+Root] = 0;
 }
 
 static xadINT32 LhDecode(xadUINT16 *src, xadUINT32 srcsize, xadSTRPTR dest, xadUINT32 destsize, struct xadMasterBase *xadMasterBase)
@@ -250,7 +249,7 @@ static xadINT32 LhDecode(xadUINT16 *src, xadUINT32 srcsize, xadSTRPTR dest, xadU
 
   bitindex = 15;                /* getlen = bitindex */
   bitbuf = *(src++);            /* prestore getbuf */
-  while(!err)
+  while(!err && src <= srcend)
   {
     /**** search FreqTree from root to leaves   ****/
     /**** choose node son() IF  bit == 0        ****/
@@ -415,6 +414,8 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase, xadUINT32 CRC)
 
   *str = 0;
 
+  if(ressize == 0xFFFFFFFF)     /* one more is allocated */
+    return XADERR_ILLEGALDATA;
   if((mem = (xadUINT16 *) xadAllocVec(XADM insize, XADMEMF_PUBLIC)))
   {
     if(!(err = xadHookAccess(XADM XADAC_READ, insize, mem, ai)))
@@ -491,7 +492,7 @@ static xadINT32 RunDecodeOld(xadSTRPTR src, xadSTRPTR dest, xadUINT32 size, xadU
   s = src + srcsize;
   d = dest + size;
 
-  while(d > dest)       /* reached end? */
+  while(d > dest && s > src) /* reached end? */
   {
     b = *(--s);
     if(b == b1)
@@ -510,6 +511,8 @@ static xadINT32 RunDecodeOld(xadSTRPTR src, xadSTRPTR dest, xadUINT32 size, xadU
     {
       if(!(cnt = *(--s)))
         cnt = 0x100;
+      if(cnt > d-dest)
+        return XADERR_DECRUNCH;
       while(cnt--)
         *(--d) = 0;
     }
@@ -517,7 +520,7 @@ static xadINT32 RunDecodeOld(xadSTRPTR src, xadSTRPTR dest, xadUINT32 size, xadU
       *(--d) = b;       /* write byte */
   }
 
-  if(s < src)
+  if(s < src || d > dest)
     return XADERR_DECRUNCH;
   return 0;
 }
@@ -556,6 +559,8 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
           else
             err = XADERR_NOMEMORY;
         }
+        else if(th->Length < (th->SqueezedLength ? th->SqueezedLength : th->FatLength))
+          err = XADERR_ILLEGALDATA;
 
         if(!err && th->SqueezedLength)
         {
@@ -831,7 +836,7 @@ XADUNARCHIVE(Zoom)
       if(j == -1)
         j = 0;
 
-      if(j > BOXSIZE || th.Tracks[j] > i)
+      if(j >= BOXSIZE || th.Tracks[j] > i)
       {
         ClearMemLong((xadUINT32 *) ebuf, TRACKSIZE/4);
         err = xadHookAccess(XADM XADAC_WRITE, TRACKSIZE, ebuf, ai);
@@ -968,7 +973,7 @@ XADGETINFO(LhPak)
                   i += ((xadUINT32 *) fi2->xfi_FileName)[pos];
                 for(pos = 0; pos < ph.LengthComment; ++pos)
                   i += ((xadUINT32 *) fi2->xfi_Comment)[pos];
-                if(i)
+                if(i || ph.Entry.SkipSize > ai->xai_InSize)
                   err = XADERR_CHECKSUM;
                 else if(goon && !(err = xadHookAccess(XADM XADAC_INPUTSEEK, ph.Entry.SkipSize-
                 sizeof(struct LhPakHead)-4*(ph.LengthFileName+ph.LengthComment), 0, ai)))
@@ -981,7 +986,7 @@ XADGETINFO(LhPak)
                     {
                       for(j = pos = 0; pos < 5; ++pos)
                         j += ((xadUINT32 *) &ph)[pos];
-                      if(j)
+                      if(j || ph.Entry.SkipSize > ai->xai_InSize)
                         err = XADERR_CHECKSUM;
                       else
                       {
@@ -1047,7 +1052,7 @@ XADUNARCHIVE(LhPak)
         if(!err && i < ph.Size)
         {
           if((j = ph.Entry.SkipSize - ph.Entry.CrunchedSize - sizeof(struct LhPakEntry)))
-            err = xadHookAccess(XADM XADAC_INPUTSEEK, j, 0, ai);
+            err = j < 0 ? XADERR_ILLEGALDATA : xadHookAccess(XADM XADAC_INPUTSEEK, j, 0, ai);
           if(!err)
             err = xadHookAccess(XADM XADAC_READ, sizeof(struct LhPakEntry), &ph, ai);
         }
@@ -1085,7 +1090,7 @@ XADRECOGDATA(PCompPACK)
 XADGETINFO(PCompPACK)
 {
   xadINT32 err, i, j, k, num = 1;
-  xadUINT8 buffer[512];
+  xadUINT8 buffer[512+8]; /* what follows a name is looked at too */
   struct xadFileInfo *fi = 0, *fi2;
 
   if((err = xadHookAccess(XADM XADAC_INPUTSEEK, 4, 0, ai)))
@@ -1104,7 +1109,7 @@ XADGETINFO(PCompPACK)
 
         j = ai->xai_InPos-j+i+5;
 
-        if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, j-ai->xai_InPos+k, 0, ai)))
+        if(!(err = k < 0 ? XADERR_ILLEGALDATA : xadHookAccess(XADM XADAC_INPUTSEEK, j-ai->xai_InPos+k, 0, ai)))
         {
           if((fi2 = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO,
           XAD_OBJNAMESIZE, i+1, TAG_DONE)))
@@ -1263,7 +1268,8 @@ XADGETINFO(SOmni)
             fi2->xfi_Size = i;
 
             if(!err)
-              err = xadHookAccess(XADM XADAC_INPUTSEEK, j, 0, ai);
+              err = fi2->xfi_CrunchSize > 0x7FFFFFF0 ? XADERR_ILLEGALDATA :
+              xadHookAccess(XADM XADAC_INPUTSEEK, j, 0, ai);
           }
         }
 
@@ -1334,7 +1340,8 @@ XADGETINFO(LhSFX)
       if(!(err = xadHookAccess(XADM XADAC_READ, sizeof(struct LhSFXData), &sf, ai)))
       {
         j = ai->xai_InPos;
-        if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, sf.CrSize, 0, ai)))
+        if(!(err = (xadINT32) sf.CrSize < 0 ? XADERR_ILLEGALDATA :
+        xadHookAccess(XADM XADAC_INPUTSEEK, sf.CrSize, 0, ai)))
         {
           for(i = 0; i < 48 && sf.Name[i]; ++i)
             ;

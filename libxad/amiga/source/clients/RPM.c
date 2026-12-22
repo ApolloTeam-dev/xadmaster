@@ -98,7 +98,8 @@ XADGETINFO(RPM) {
   RPMREAD(buffer, 96);
 
   /* create the archive name */
-  strncpy(fname, (buffer[10]) ? (xadSTRPTR) buffer+10 : "unknown", 66);
+  strncpy(fname, (buffer[10]) ? (xadSTRPTR) buffer+10 : "unknown", 65);
+  fname[65] = 0; /* the name in the file need not be terminated */
 
   if (EndGetM16(buffer+6) == 1) strcat(fname, ".src");
   else {
@@ -110,7 +111,7 @@ XADGETINFO(RPM) {
 
   /* check file format version */
   version = buffer[4]; /* we support versions 2-4 only */
-  if (version < 2 || version > 4) return XADERR_DATAFORMAT;
+  if (version < 2 || version > 4) RPMERROR(DATAFORMAT)
 
   /* check 'digital signature' version */
   switch (EndGetM16(buffer+78)) {
@@ -123,25 +124,30 @@ XADGETINFO(RPM) {
 
   case 5: /* another 'header' for the sig */
     RPMREAD(buffer, 8);
-    if ((xadUINT32)EndGetM32(buffer) != 0x8EADE801) return XADERR_DATAFORMAT;
+    if ((xadUINT32)EndGetM32(buffer) != 0x8EADE801) RPMERROR(DATAFORMAT)
     /* read tag count and data area length, skip them and align to 8 bytes */
     RPMREAD(buffer, 8);
     RPMSKIP(((16 * EndGetM32(buffer) + EndGetM32(buffer+4)) + 7) & -8);
     break;
 
   default: /* other versions not supported */
-    return XADERR_DATAFORMAT;
+    RPMERROR(DATAFORMAT)
   }
 
   /* normal header */
   if (version != 2) {
     RPMREAD(buffer, 8);
-    if ((xadUINT32)EndGetM32(buffer) != 0x8EADE801) return XADERR_DATAFORMAT;
+    if ((xadUINT32)EndGetM32(buffer) != 0x8EADE801) RPMERROR(DATAFORMAT)
   }
   /* read tag count and data area length, skip them */
   RPMREAD(buffer, 8);
   RPMSKIP(16 * EndGetM32(buffer) + EndGetM32(buffer+4));
 
+
+  /* an RPM in an RPM in an RPM... would take all the stack */
+  RPMREAD(buffer, 4);
+  if ((xadUINT32)EndGetM32(buffer) == 0xEDABEEDB) RPMERROR(DATAFORMAT)
+  RPMSKIP(-4);
 
   /* NOW GENERATE THE FILEINFO */
 

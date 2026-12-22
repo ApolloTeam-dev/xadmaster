@@ -209,10 +209,11 @@ ASM(LONG) id_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
       break;
     }
 
-    fi->xfi_Flags = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD;
+    fi->xfi_Flags = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD | XADFIF_XADSTRFILENAME;
 
     /* copy filename */
     if (!(fi->xfi_FileName = xadConvertNameA(CHARSET_HOST, nametags))) {
+      xadFreeObjectA((APTR) fi, NULL);
       err = XADERR_NOMEMORY; break;
     }
 

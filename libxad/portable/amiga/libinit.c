@@ -24,7 +24,7 @@
 
 #if defined(__GNUC__) && defined(__mc68000__)
 #if (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ > 3)) || defined(DEBUG)
-__asm__ ("jra _ReturnError");
+__asm__ (".text\n\tjra _ReturnError");
 #endif
 #endif
 
@@ -286,11 +286,18 @@ ASM(BPTR) LibExpunge(REG(a6, struct xadMasterBaseP * xadMasterBase))
   return 0;
 }
 
+#ifdef XAD_GUARD
+void guard_close(struct xadMasterBaseP *); /* apollo/guard.h */
+#endif
+
 /* Close the library, as called by CloseLibrary() */
 ASM(BPTR) LibClose(REG(a6, struct xadMasterBaseP * xadMasterBase))
 {
 #ifdef DEBUGRESOURCE
   DebugResource(xadMasterBase, NULL);
+#endif
+#ifdef XAD_GUARD
+  guard_close(xadMasterBase);
 #endif
   if(!(--xadMasterBase->xmb_LibNode.lib_OpenCnt))
   {
@@ -361,7 +368,9 @@ static void InitClients(struct xadMasterBaseP * xadMasterBase)
               else
 #endif
               {
-                xadUINT32 i, size = *((xadUINT32 *) (sl-4))-16; /* 16 --> xadForman size */
+                xadUINT32 i, size = *((xadUINT32 *) (sl-4));
+
+                size = size > 16 ? size-16 : 0; /* 16 --> xadForman size */
 
                 /* scan the first segment for a forman structure */
                 for(i = 0; !need && i < size; i += 2)

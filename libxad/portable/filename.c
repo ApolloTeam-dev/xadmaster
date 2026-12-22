@@ -552,7 +552,10 @@ FUNCxadConvertName /* xadUINT32 charset, xadTAGPTR tags */
     if(!err)
     {
       mystr->string = (xadSTRPTR) (mystr->ucstring+mystr->ucsize);
-      if(!(err = makenormalstring(mystr, charset)))
+      if(!(err = makenormalstring(mystr, charset)) &&
+      (mystr->ucsize >= 0xFFFF || mystr->size >= 0xFFFF))
+        err = XADERR_SHORTBUFFER; /* the sizes are stored in 16 bits */
+      if(!err)
       {
         len = (mystr->ucsize?(mystr->ucsize+1)*sizeof(xadUINT16):0);
         if(charset >= CHARSET_UNICODE_UCS2_HOST && charset <= CHARSET_UNICODE_UCS2_LITTLEENDIAN)
@@ -605,8 +608,8 @@ FUNCxadConvertName /* xadUINT32 charset, xadTAGPTR tags */
         else
           err = XADERR_NOMEMORY;
       }
-      xadFreeObjectA(XADM mystr, 0);
     }
+    xadFreeObjectA(XADM mystr, 0);
   }
   else
     err = XADERR_NOMEMORY;
@@ -707,7 +710,7 @@ FUNCxadGetFilename /* xadUINT32 buffersize, xadSTRPTR buffer,
     i = (psize && nsize) ? 1 : 0; /* slash indicator */
     while(buffersize && psize)
     {
-      *(buffer++) = (mask[(*path)>>3]&(1<<((*path)&3)) ? maskchar : *path);
+      *(buffer++) = (mask[(*path)>>3]&(1<<((*path)&7)) ? maskchar : *path);
       --buffersize; --psize; ++path;
     }
     if(buffersize && i)
@@ -716,7 +719,7 @@ FUNCxadGetFilename /* xadUINT32 buffersize, xadSTRPTR buffer,
     }
     while(buffersize && nsize)
     {
-      *(buffer++) = (mask[(*name)>>3]&(1<<((*name)&3)) ? maskchar : *name);
+      *(buffer++) = (mask[(*name)>>3]&(1<<((*name)&7)) ? maskchar : *name);
       --buffersize; --nsize; ++name;
     }
   }

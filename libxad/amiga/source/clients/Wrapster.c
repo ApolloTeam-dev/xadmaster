@@ -171,7 +171,7 @@ ASM(LONG) Wrap_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   UBYTE buf[file_SIZEOF], is_v3;
   struct xadSkipInfo *slink = NULL,  *si;
   struct xadFileInfo *fi;
-  ULONG numfiles, offset, bytesread, offset_track;
+  ULONG numfiles, offset = 0, bytesread, offset_track;
   LONG err = XADERR_OK;
 
   struct TagItem nametags[] = {
@@ -246,7 +246,7 @@ offset_track = head_SIZEOF-4;
     }
 
     fi->xfi_Size  = fi->xfi_CrunchSize = EndGetI32(&buf[file_size]);
-    fi->xfi_Flags = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD;
+    fi->xfi_Flags = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD | XADFIF_XADSTRFILENAME;
     if (is_v3) {
       fi->xfi_DataPos = offset + (((offset/413)+1)*4);
       offset += fi->xfi_Size;
@@ -264,6 +264,7 @@ offset_track = head_SIZEOF-4;
     /* copy filename (and convert if necessary) */
     nametags[2].ti_Data = (ULONG) &buf[file_name];
     if (!(fi->xfi_FileName = xadConvertNameA(CHARSET_HOST, nametags))) {
+      xadFreeObjectA((APTR) fi, NULL);
       err = XADERR_NOMEMORY;
       break;
     }
@@ -271,6 +272,11 @@ offset_track = head_SIZEOF-4;
     /* fill in today's date */
     datetags[1].ti_Data = (ULONG) &fi->xfi_Date;
     xadConvertDatesA(datetags);
+
+    if (!is_v3 && fi->xfi_Size > ai->xai_InSize - ai->xai_InPos) {
+      if (!(err = xadAddFileEntryA(fi, ai, NULL))) err = XADERR_INPUT;
+      break;
+    }
 
     addtags[0].ti_Data = ai->xai_InPos + ((is_v3) ? 0 : fi->xfi_Size);
     if ((err = xadAddFileEntryA(fi, ai, addtags))) break;

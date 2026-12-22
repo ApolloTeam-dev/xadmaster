@@ -115,6 +115,11 @@ XADGETINFO(PackDev)
 
   if(!(err = xadHookAccess(XADM XADAC_READ, sizeof(struct PackDevHeadOld), &h, ai)))
   {
+    /* these become divisors and buffer sizes */
+    if(!h.pd_BlockSize || h.pd_BlockSize > 65536 || h.pd_TrackLength < h.pd_BlockSize
+    || h.pd_TrackLength > 0x1000000 || !h.pd_BlockNum || h.pd_Reserved > h.pd_BlockNum
+    || h.pd_BlockNum > 0x7FFFFFFF/h.pd_BlockSize)
+      return XADERR_ILLEGALDATA;
     if(h.pd_Header[3] == 0x11 || !(err = xadHookAccess(XADM XADAC_READ,
     sizeof(struct PackDevHead)-sizeof(struct PackDevHeadOld), ((xadSTRPTR) &h) +
     sizeof(struct PackDevHeadOld), ai)))
@@ -143,10 +148,13 @@ XADGETINFO(PackDev)
       {
         blksiz = h.pd_BlockNum;
         if(h.pd_xpkPacker)
-          err = PKDdecrBuf(&buf, &i, ai, xadMasterBase, h.pd_Header[3] == 0x11);
+        {
+          if(!(err = PKDdecrBuf(&buf, &i, ai, xadMasterBase, h.pd_Header[3] == 0x11)) && i < (blksiz>>3))
+            err = XADERR_ILLEGALDATA;
+        }
         else
         {
-          if(!(buf = (xadSTRPTR) xadAllocVec(XADM (i = blksiz>>3), XADMEMF_ANY)))
+          if(!(buf = (xadSTRPTR) xadAllocVec(XADM (i = blksiz>>3)+4, XADMEMF_ANY|XADMEMF_CLEAR)))
             err = XADERR_NOMEMORY;
           else
           {
@@ -187,7 +195,7 @@ XADGETINFO(PackDev)
               xadUINT32 l, j;
 
               l = EndGetM32(buf+(i>>3));
-              for(j = 0; j < 32; ++j)
+              for(j = 0; j < 32 && i < blksiz; ++j)
               {
                 if(l & (1 << j))
                   xdi->xdi_BlockInfo[i+h.pd_Reserved] |= XADBIF_CLEARED;
@@ -285,8 +293,13 @@ XADUNARCHIVE(PackDev)
           if(!(err = PKDdecrBuf(&buf, &size, ai, xadMasterBase,
           (((xadUINT32) di->xdi_PrivateInfo) & PKD_OLDMODE))))
           {
-            xadCopyMem(XADM buf+pos, temp+j+ressize, secsize-ressize);
-            pos += secsize-ressize;
+            if((xadUINT32) (pos+secsize-ressize) > size)
+              err = XADERR_ILLEGALDATA;
+            else
+            {
+              xadCopyMem(XADM buf+pos, temp+j+ressize, secsize-ressize);
+              pos += secsize-ressize;
+            }
           }
         }
       }

@@ -138,7 +138,7 @@ static xadSTRPTR MACname(struct xadMasterBase *xadMasterBase, struct xadFileInfo
   XAD_XADSTRING, dir ? dir->xfi_FileName : 0,
   XAD_CHARACTERSET, CHARSET_MACOS,
   XAD_STRINGSIZE, size,
-  XAD_CSTRING, file,
+  XAD_CSTRING, size ? file : (xadSTRPTR) "",
   XAD_CHARACTERSET, CHARSET_ISO_8859_1,          /* the .rsrc ending */
   XAD_ADDPATHSEPERATOR, XADFALSE,
   rsrc ? XAD_CSTRING : TAG_IGNORE, ".rsrc",
@@ -239,7 +239,8 @@ default: DebugFileSearched(ai, "File has unknown identifier.");
             nsize = sithdr[SITFH_FNAMESIZE];
           if(sithdr[SITFH_COMPRMETHOD] == SITefolder || sithdr[SITFH_COMPDMETHOD] == SITefolder)
           {
-            ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
+            if(ldir) /* one end too many */
+              ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
           }
           else if(sithdr[SITFH_COMPRMETHOD] == SITsfolder || sithdr[SITFH_COMPDMETHOD] == SITsfolder)
           {
@@ -311,6 +312,8 @@ default: DebugFileSearched(ai, "File has unknown identifier.");
                   }
 
                   err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+                  if(!err && ai->xai_InPos < fi->xfi_DataPos) /* went backwards */
+                    err = XADERR_ILLEGALDATA;
                 }
                 else
                 {
@@ -370,6 +373,8 @@ default: DebugFileSearched(ai, "File has unknown identifier.");
                   }
 
                   err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+                  if(!err && ai->xai_InPos < fi->xfi_DataPos) /* went backwards */
+                    err = XADERR_ILLEGALDATA;
                 }
                 else
                 {
@@ -453,6 +458,12 @@ static xadINT32 SIT_huffman(struct xadInOut *io)
     {
       do
       {
+        if(npb >= nodelist + 515) /* damaged tree */
+        {
+          xadFreeObjectA(XADM nodelist, 0);
+          io->xio_Flags |= XADIOF_ERROR;
+          return (io->xio_Error = XADERR_ILLEGALDATA);
+        }
         np = npb++;
         if(xadIOGetBitsHigh(io, 1))
         {
@@ -722,7 +733,7 @@ static void SITMW_out(struct xadInOut *io, struct SITMWData *dat, xadINT32 ptr)
   xadUINT16 stack_ptr = 1;
 
   dat->stack[0] = ptr;
-  while(stack_ptr)
+  while(stack_ptr && !(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)))
   {
     ptr = dat->stack[--stack_ptr];
     while(ptr >= 256)
@@ -756,6 +767,12 @@ static xadINT32 SIT_mw(struct xadInOut *io)
         while(!(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)) &&
         (ptr = xadIOGetBitsLow(io, bits)) < max)
         {
+          if(max >= 16385) /* full, and no reset code */
+          {
+            io->xio_Flags |= XADIOF_ERROR;
+            io->xio_Error = XADERR_ILLEGALDATA;
+            break;
+          }
           dat->dict[max++] = ptr;
           if(max == max1)
           {
@@ -1016,7 +1033,7 @@ static void SIT13_Func2(struct SIT13Data *s, struct SIT13Buffer *buf, xadUINT16 
     m = buf2[i].bits;
     if(m != j)
     {
-      if((j = m) == -1)
+      if((j = m) <= 0)
         k = 0;
       else
         k = 1 << (32-j);
@@ -1165,17 +1182,17 @@ static void SIT13_CreateTree(struct SIT13Data *s, struct xadInOut *io, struct SI
     case 1: ++bi; break;
     case 2: --bi; break;
     case 3:
-      if(xadIOGetBitsLow(io, 1))
+      if(xadIOGetBitsLow(io, 1) && i < 0x140)
         s->Buffer5[i++].bits = bi;
       break;
     case 4:
       data = xadIOGetBitsLow(io, 3)+2;
-      while(data--)
+      while(data-- && i < 0x140)
         s->Buffer5[i++].bits = bi;
       break;
     case 5:
       data = xadIOGetBitsLow(io, 6)+10;
-      while(data--)
+      while(data-- && i < 0x140)
         s->Buffer5[i++].bits = bi;
       break;
     default: bi = data+1; break;
@@ -1183,7 +1200,15 @@ static void SIT13_CreateTree(struct SIT13Data *s, struct xadInOut *io, struct SI
     s->Buffer5[i].bits = bi;
   }
   for(i = 0; i < num; ++i)
+  {
+    if(s->Buffer5[i].bits < -1 || s->Buffer5[i].bits > 32)
+    {
+      io->xio_Flags |= XADIOF_ERROR;
+      io->xio_Error = XADERR_ILLEGALDATA;
+      return;
+    }
     s->Buffer5[i].data = i;
+  }
   SIT13_Func2(s, buf, num, s->Buffer5);
 }
 
@@ -1229,6 +1254,8 @@ static xadINT32 SIT_13(struct xadInOut *io)
       SIT13_Extract(s, io);
     xadFreeObjectA(XADM s, 0);
   }
+  else
+    return XADERR_NOMEMORY;
   return io->xio_Error;
 }
 
@@ -1236,6 +1263,7 @@ static xadINT32 SIT_13(struct xadInOut *io)
 
 struct SIT14Data {
   struct xadInOut *io;
+  xadUINT8 depth; /* of trees coded with trees */
   xadUINT8 code[308];
   xadUINT8 codecopy[308];
   xadUINT16 freq[308];
@@ -1315,15 +1343,25 @@ static void SIT14_ReadTree(struct SIT14Data *dat, xadUINT16 codesize, xadUINT16 
   if(xadIOGetBitsLow(dat->io, 2)&1) /* skip 1 bit! */
   {
     /* requirements for this call: dat->buff[32], dat->code[32], dat->freq[32*2] */
+    if(dat->depth >= 8)
+    {
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      dat->io->xio_Error = XADERR_ILLEGALDATA;
+      return;
+    }
+    ++dat->depth;
     SIT14_ReadTree(dat, size, dat->freq);
-    for(i = 0; i < codesize; )
+    --dat->depth;
+    for(i = 0; i < codesize && !(dat->io->xio_Flags & XADIOF_ERROR); )
     {
       l = 0;
       do
       {
         l = dat->freq[l + xadIOGetBitsLow(dat->io, 1)];
         n = size<<1;
-      } while(n > l);
+      } while(n > l && !(dat->io->xio_Flags & XADIOF_ERROR));
+      if(n > l)
+        break;
       l -= n;
       if(k != l)
       {
@@ -1334,9 +1372,11 @@ static void SIT14_ReadTree(struct SIT14Data *dat, xadUINT16 codesize, xadUINT16 
           {
             l = dat->freq[l + xadIOGetBitsLow(dat->io, 1)];
             n = size<<1;
-          } while(n > l);
+          } while(n > l && !(dat->io->xio_Flags & XADIOF_ERROR));
+          if(n > l)
+            break;
           l += 3-n;
-          while(l--)
+          while(l-- && i < codesize)
           {
             dat->code[i] = dat->code[i-1];
             ++i;
@@ -1351,7 +1391,7 @@ static void SIT14_ReadTree(struct SIT14Data *dat, xadUINT16 codesize, xadUINT16 
   }
   else
   {
-    for(i = 0; i < codesize; )
+    for(i = 0; i < codesize && !(dat->io->xio_Flags & XADIOF_ERROR); )
     {
       l = xadIOGetBitsLow(dat->io, j);
       if(k != l)
@@ -1359,7 +1399,7 @@ static void SIT14_ReadTree(struct SIT14Data *dat, xadUINT16 codesize, xadUINT16 
         if(l == m)
         {
           l = xadIOGetBitsLow(dat->io, j)+3;
-          while(l--)
+          while(l-- && i < codesize)
           {
             dat->code[i] = dat->code[i-1];
             ++i;
@@ -1372,6 +1412,9 @@ static void SIT14_ReadTree(struct SIT14Data *dat, xadUINT16 codesize, xadUINT16 
         dat->code[i++] = 0;
     }
   }
+
+  if(dat->io->xio_Flags & XADIOF_ERROR)
+    return;
 
   for(i = 0; i < codesize; ++i)
   {
@@ -1415,6 +1458,12 @@ static void SIT14_ReadTree(struct SIT14Data *dat, xadUINT16 codesize, xadUINT16 
           result[l] = j; j += 2;
         }
         l = result[l];
+        if(l >= codesize*2) /* no valid prefix code */
+        {
+          dat->io->xio_Flags |= XADIOF_ERROR;
+          dat->io->xio_Error = XADERR_ILLEGALDATA;
+          return;
+        }
       }
       m >>= 1;
     }
@@ -1478,8 +1527,10 @@ static xadINT32 SIT_14(struct xadInOut *io)
 
       while(n && !(io->xio_Flags & (XADIOF_ERROR|XADIOF_LASTOUTBYTE)))
       {
-        for(i = 0; i < 616;)
+        for(i = 0; i < 616 && !(io->xio_Flags & XADIOF_ERROR);)
           i = dat->var7[i + xadIOGetBitsLow(io, 1)];
+        if(i < 616)
+          break;
         i -= 616;
         if(i < 0x100)
         {
@@ -1494,8 +1545,10 @@ static xadINT32 SIT_14(struct xadInOut *io)
           i = dat->var1[i];
           if(i)
             k += xadIOGetBitsLow(io, i);
-          for(i = 0; i < 150;)
+          for(i = 0; i < 150 && !(io->xio_Flags & XADIOF_ERROR);)
             i = dat->var3[i + xadIOGetBitsLow(io, 1)];
+          if(i < 150)
+            break;
           i -= 150;
           l = dat->var5[i];
           i = dat->var4[i];
@@ -1515,6 +1568,8 @@ static xadINT32 SIT_14(struct xadInOut *io)
     }
     xadFreeObjectA(XADM dat, 0);
   }
+  else
+    return XADERR_NOMEMORY;
   return io->xio_Error;
 }
 
@@ -1749,6 +1804,9 @@ xadUINT32 blocklen, xadUINT32 last_index, xadUINT8 *outblock)
   xadUINT32 cum;
   struct xadMasterBase *xadMasterBase = sa->io->xio_xadMasterBase;
 
+  if(last_index >= blocklen)
+    return blocklen ? XADERR_ILLEGALDATA : 0;
+
   memset(sa->counts, 0, sizeof(sa->counts));
   if((xform = xadAllocVec(XADM sizeof(xadUINT32)*blocklen, XADMEMF_ANY)))
   {
@@ -1892,7 +1950,7 @@ static xadINT32 SIT_Arsenic(struct xadInOut *io)
             primary_index = SIT_arith_getbits(sa, &sa->initial_model, blockbits);
             nchars = stopme = repeatstate = repeatcount = 0;
             blockptr = block;
-            while(!stopme)
+            while(!stopme && !(io->xio_Flags & XADIOF_ERROR))
             {
               sel = SIT_getsym(sa, &sa->selmodel);
               switch(sel)
@@ -1941,6 +1999,11 @@ static xadINT32 SIT_Arsenic(struct xadInOut *io)
               }
               if(repeatstate && (sym >= 0))
               {
+                if((xadUINT32) repeatcount > (xadUINT32) (blocksize - nchars))
+                {
+                  err = XADERR_ILLEGALDATA;
+                  break;
+                }
                 nchars += repeatcount;
                 repeatstate = 0;
                 memset(blockptr, SIT_dounmtf(sa, 0), repeatcount);
@@ -1949,6 +2012,11 @@ static xadINT32 SIT_Arsenic(struct xadInOut *io)
               }
               if(!stopme && !repeatstate)
               {
+                if(nchars >= blocksize)
+                {
+                  err = XADERR_ILLEGALDATA;
+                  break;
+                }
                 sym = SIT_dounmtf(sa, sym);
                 *blockptr++ = sym;
                 nchars++;
@@ -1959,6 +2027,8 @@ static xadINT32 SIT_Arsenic(struct xadInOut *io)
                 stopme = 1;
               }
             }
+            if(!err)
+              err = io->xio_Error;
             if(err)
               break;
             if((err = SIT_unblocksort(sa, block, nchars, primary_index, unsortedblock)))
@@ -2190,13 +2260,17 @@ XADGETINFO(SIT5)
           {
             if((buffer[SIT5FH_FLAGS] & SIT5FLAGS_DIRECTORY) && EndGetM32(buffer+SIT5FH_DATASIZE) == 0xFFFFFFFF)
             {
-              ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
+              if(ldir) /* one end too many */
+                ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
             }
             else
             {
               i = EndGetM16(buffer+SIT5FH_HEADERSIZE);
               j = buffer[SIT5FH_VERSION] == 1 ? 36 : 32;
-              if(EndGetM32(buffer+SIT5FH_ID) != SIT5_ID || i + j > 2048-14)
+              if(EndGetM32(buffer+SIT5FH_ID) != SIT5_ID || i + j > 2048-14 || i + j < 48
+              || SIT5FH_FILENAME + EndGetM16(buffer+SIT5FH_FILENAMESIZE) > i
+              || (!(buffer[SIT5FH_FLAGS] & SIT5FLAGS_DIRECTORY) && SIT5FH_FILENAME
+              + buffer[SIT5FH_PASSWORDSIZE] + EndGetM16(buffer+SIT5FH_FILENAMESIZE) > i))
                 err = XADERR_DATAFORMAT;
               else if(!(err =  xadHookAccess(XADM XADAC_READ, i+j-48, buffer+48, ai)))
               {
@@ -2208,6 +2282,8 @@ XADGETINFO(SIT5)
                     if(i > SIT5FH_FILENAME + nsize)
                       csize = EndGetM16(buffer + SIT5FH_FILENAME + nsize);
                     else
+                      csize = 0;
+                    if(SIT5FH_FILENAME + nsize + 4 + csize > i)
                       csize = 0;
 
                     if((fi = xadAllocObject(XADM XADOBJ_FILEINFO, csize ?
@@ -2241,6 +2317,8 @@ XADGETINFO(SIT5)
                     if(i > SIT5FH_FILENAME + buffer[SIT5FH_PASSWORDSIZE] + nsize)
                       csize = EndGetM16(buffer + SIT5FH_FILENAME + buffer[SIT5FH_PASSWORDSIZE] + nsize);
                     else
+                      csize = 0;
+                    if(SIT5FH_FILENAME + buffer[SIT5FH_PASSWORDSIZE] + nsize + 4 + csize > i)
                       csize = 0;
 
                     csize2 = SITmakecomment(buffer+i+SIT5FH_FILETYPE, EndGetM16(buffer+i+SIT5FH_FINDERFLAGS),
@@ -2286,6 +2364,8 @@ XADGETINFO(SIT5)
                             fi->xfi_EntryInfo = sittypes[SITPI(fi)->Method];
 
                           err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+                          if(!err && ai->xai_InPos < fi->xfi_DataPos) /* went backwards */
+                            err = XADERR_ILLEGALDATA;
                         }
                         else
                         {
@@ -2341,6 +2421,8 @@ XADGETINFO(SIT5)
                             fi->xfi_EntryInfo = sittypes[SITPI(fi)->Method];
 
                           err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+                          if(!err && ai->xai_InPos < fi->xfi_DataPos) /* went backwards */
+                            err = XADERR_ILLEGALDATA;
                         }
                         else
                         {
@@ -2516,6 +2598,8 @@ XADGETINFO(MacBinary)
               if(ai->xai_InSize-ai->xai_InPos == fi->xfi_CrunchSize)
                i = fi->xfi_CrunchSize;
               err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+i, TAG_DONE);
+              if(!err && ai->xai_InPos < fi->xfi_DataPos) /* went backwards */
+                err = XADERR_ILLEGALDATA;
             }
             else
             {
@@ -2550,6 +2634,8 @@ XADGETINFO(MacBinary)
               if(ai->xai_InSize-ai->xai_InPos == fi->xfi_CrunchSize)
                i = fi->xfi_CrunchSize;
               err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+i, TAG_DONE);
+              if(!err && ai->xai_InPos < fi->xfi_DataPos) /* went backwards */
+                err = XADERR_ILLEGALDATA;
             }
             else
             {
@@ -2717,6 +2803,8 @@ XADGETINFO(PackIt)
 
       if(!err)
       {
+        if(header[PIT_NLEN] > 63)
+          header[PIT_NLEN] = 63;
         csize = SITmakecomment((xadSTRPTR)header+PIT_TYPE, EndGetM16(header+PIT_FLAG), 0, 0, 0);
         rsize = EndGetM32(header+PIT_RLEN);
         dsize = EndGetM32(header+PIT_DLEN);
@@ -2754,6 +2842,8 @@ XADGETINFO(PackIt)
               fi->xfi_EntryInfo = entryinfo;
 
               err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, pos+crsize, TAG_DONE);
+              if(!err && ai->xai_InPos <= pos)
+                err = XADERR_ILLEGALDATA;
             }
             else
             {
@@ -2795,6 +2885,8 @@ XADGETINFO(PackIt)
               &fi->xfi_Date, TAG_DONE);
 
               err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, pos+crsize, TAG_DONE);
+              if(!err && ai->xai_InPos <= pos)
+                err = XADERR_ILLEGALDATA;
             }
             else
             {

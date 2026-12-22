@@ -75,7 +75,7 @@ ASM(BOOL) SAVEDS MSFX12_RecogData(REG(d0,ULONG s),REG(a0,STRPTR d),XADBASE) {
 }
 
 ASM(LONG) MSFX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
-  ULONG offset, nameoff, dataoff, filelen;
+  ULONG offset, nameoff, dataoff, filelen, last;
   struct xadFileInfo *fi;
   BOOL is_v12, file_ok;
   LONG err = XADERR_OK;
@@ -153,6 +153,8 @@ ASM(LONG) MSFX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
                            NULL, ai))) return err;
 
   do {
+    last = offset;
+
     /* read the next file header */
     if ((err = xadHookAccess(XADAC_READ, 26, (APTR) buffer, ai))) break;
 
@@ -176,6 +178,7 @@ ASM(LONG) MSFX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
          */
 
         x       = EndGetM16(&buffer[2])   + 2;
+        if (x > 26 - 12) { err = XADERR_DATAFORMAT; break; }
         nameoff = EndGetM32(&buffer[x])   + 32;
         dataoff = EndGetM32(&buffer[x+4]) + 32;
         filelen = EndGetM32(&buffer[x+8]) + 32;
@@ -247,9 +250,12 @@ ASM(LONG) MSFX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
       /* read in filename */
       if ((err = xadHookAccess(XADAC_INPUTSEEK, nameoff - ai->xai_InPos,
-                               NULL, ai))) break;
+                               NULL, ai))) { xadFreeObjectA(fi, NULL); break; }
       if ((err = xadHookAccess(XADAC_READ, filetags[0].ti_Data,
-                               (APTR) fi->xfi_FileName, ai))) break;
+                               (APTR) fi->xfi_FileName, ai))) {
+        xadFreeObjectA(fi, NULL);
+        break;
+      }
 
       /* fill in today's date */
       datetags[1].ti_Data = (ULONG) &fi->xfi_Date;
@@ -258,6 +264,7 @@ ASM(LONG) MSFX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
       /* add the file entry, and skip to the next file header */
       addtags[0].ti_Data = offset;
       if ((err = xadAddFileEntryA(fi, ai, addtags))) break;
+      if (offset <= last) break; /* would go round for ever */
     }
   } while (file_ok);
 

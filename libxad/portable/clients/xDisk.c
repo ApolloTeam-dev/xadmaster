@@ -103,6 +103,8 @@ XADGETINFO(xDisk)
   {
     if((err = xadHookAccess(XADM XADAC_READ, 36, dat, ai)))
       return err;
+    if((xadUINT32) EndGetM32(dat+4)-28 > ai->xai_InSize-ai->xai_InPos)
+      return XADERR_ILLEGALDATA;
     if((err = xadHookAccess(XADM XADAC_INPUTSEEK, EndGetM32(dat+4)-28, 0, ai)))
       return err;
     ++num;

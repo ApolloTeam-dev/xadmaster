@@ -175,17 +175,21 @@ static void xadIOChecksum(struct xadInOut *io, xadUINT32 size)
 
 struct AMPK1Data {
   xadUINT8      datfield[0x1000];
-  xadUINT16     Var7[314];      /* This separation mostly is a result */
-  xadUINT16     Var8[314];      /* of reassembling and not a real need */
-  xadUINT16     Var9[1];
-  xadUINT16     Var10[314];
-  xadUINT16     Var11[1];
-  xadUINT16     Var12[314];
-  xadUINT16     Var13[1];
-  xadUINT16     Var14[1];
-  xadUINT16     Var15[4095];
-  xadUINT16     Var16[1];
+  xadUINT16     Var[5356];
 };
+
+/* The decoder indexes from one part into the next, so the parts are offsets
+   in one array: with separate arrays the compiler may assume that never
+   happens. */
+#define AMPK1_VAR7         0
+#define AMPK1_VAR8         314
+#define AMPK1_VAR9         628
+#define AMPK1_VAR10        629
+#define AMPK1_VAR11        943
+#define AMPK1_VAR12        944
+#define AMPK1_VAR13        1258
+#define AMPK1_VAR14        1259
+#define AMPK1_VAR15        1260
 
 static xadINT32 DecrAMPK1(struct xadInOut *io)
 {
@@ -201,32 +205,32 @@ static xadINT32 DecrAMPK1(struct xadInOut *io)
 
   for(i = 314; i; --i)
   {
-    dat->Var7[i-1] = i;
-    dat->Var8[i] = i-1;
-    dat->Var10[i] = 1;
-    dat->Var11[i] = dat->Var12[i] + dat->Var10[i];
+    dat->Var[AMPK1_VAR7+i-1] = i;
+    dat->Var[AMPK1_VAR8+i] = i-1;
+    dat->Var[AMPK1_VAR10+i] = 1;
+    dat->Var[AMPK1_VAR11+i] = dat->Var[AMPK1_VAR12+i] + dat->Var[AMPK1_VAR10+i];
   }
   for(i = 0x1000; i; --i)
-    dat->Var13[i] = dat->Var14[i] + (10000 / (i + 200));
+    dat->Var[AMPK1_VAR13+i] = dat->Var[AMPK1_VAR14+i] + (10000 / (i + 200));
 
   memset(dat->datfield, ' ', k);
 
   while(!(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)))
   {
     i = w - u;
-    r = ((dat->Var12[0] * (v - u + 1))-1)/i;
+    r = ((dat->Var[AMPK1_VAR12+0] * (v - u + 1))-1)/i;
     j = 1;
     s = 314;
     while(j < s)
     {
       t = (s + j)>>1;
-      if(dat->Var12[t] > r)
+      if(dat->Var[AMPK1_VAR12+t] > r)
         j = ++t;
       else
         s = t;
     } /* returns j */
-    w = ((dat->Var11[j] * i) / dat->Var12[0]) + u;
-    u += (i * dat->Var12[j]) / dat->Var12[0];
+    w = ((dat->Var[AMPK1_VAR11+j] * i) / dat->Var[AMPK1_VAR12+0]) + u;
+    u += (i * dat->Var[AMPK1_VAR12+j]) / dat->Var[AMPK1_VAR12+0];
 
     for(;;)
     {
@@ -245,35 +249,35 @@ static xadINT32 DecrAMPK1(struct xadInOut *io)
       v = (v<<1) + xadIOGetBitsHigh(io, 1);
     }
 
-    i = dat->Var8[j];
-    if(dat->Var12[0] >= 0x7FFF)
+    i = dat->Var[AMPK1_VAR8+j];
+    if(dat->Var[AMPK1_VAR12+0] >= 0x7FFF)
     {
       s = 0;
       for(r = 314; r; --r)
       {
-        dat->Var12[r] = s;
-        dat->Var10[r] = (dat->Var10[r] + 1)>>1;
-        s += dat->Var10[r];
+        dat->Var[AMPK1_VAR12+r] = s;
+        dat->Var[AMPK1_VAR10+r] = (dat->Var[AMPK1_VAR10+r] + 1)>>1;
+        s += dat->Var[AMPK1_VAR10+r];
       }
-      dat->Var12[0] = s;
+      dat->Var[AMPK1_VAR12+0] = s;
     }
 
-    for(r = j; dat->Var10[r] == dat->Var9[r]; --r)
+    for(r = j; dat->Var[AMPK1_VAR10+r] == dat->Var[AMPK1_VAR9+r]; --r)
       ;
 
     if(r < j)
     {
-      s = dat->Var8[r];
-      t = dat->Var8[j];
-      dat->Var8[r] = t;
-      dat->Var8[j] = s;
-      dat->Var7[s] = j;
-      dat->Var7[t] = r;
+      s = dat->Var[AMPK1_VAR8+r];
+      t = dat->Var[AMPK1_VAR8+j];
+      dat->Var[AMPK1_VAR8+r] = t;
+      dat->Var[AMPK1_VAR8+j] = s;
+      dat->Var[AMPK1_VAR7+s] = j;
+      dat->Var[AMPK1_VAR7+t] = r;
     }
-    ++dat->Var10[r];
+    ++dat->Var[AMPK1_VAR10+r];
 
     while(r--)
-      ++dat->Var12[r];
+      ++dat->Var[AMPK1_VAR12+r];
 
     if(i < 0x100)
     {
@@ -283,20 +287,20 @@ static xadINT32 DecrAMPK1(struct xadInOut *io)
     else
     {
       l = w - u;
-      r = ((dat->Var14[0] * (v - u + 1)-1)/l);
+      r = ((dat->Var[AMPK1_VAR14+0] * (v - u + 1)-1)/l);
       j = 1;
       s = 0x1000;
       while(j < s)
       {
         t = (s + j)>>1;
-        if(dat->Var14[t] > r)
+        if(dat->Var[AMPK1_VAR14+t] > r)
           j = ++t;
         else
           s = t;
       }
       --j; /* return j */
-      w = ((dat->Var14[j] * l) / dat->Var14[0]) + u;
-      u += (l * dat->Var15[j]) / dat->Var14[0];
+      w = ((dat->Var[AMPK1_VAR14+j] * l) / dat->Var[AMPK1_VAR14+0]) + u;
+      u += (l * dat->Var[AMPK1_VAR15+j]) / dat->Var[AMPK1_VAR14+0];
 
       for(;;)
       {
@@ -615,7 +619,15 @@ static xadINT32 ARCunsqueeze(struct xadInOut *io)
         /* follow bit stream in tree to a leaf */
         i = 0;
         while(i >= 0 && !io->xio_Error)
-          i = node[2*i + xadIOGetBitsLow(io, 1)];
+        {
+          if(i && 2*i >= numnodes)
+          {
+            io->xio_Flags |= XADIOF_ERROR;
+            io->xio_Error = XADERR_DECRUNCH;
+          }
+          else
+            i = node[2*i + xadIOGetBitsLow(io, 1)];
+        }
 
         i = -(i + 1); /* decode fake node index to original data value */
 
@@ -798,9 +810,12 @@ static xadINT32 CBMunpack(struct xadInOut *io)
         while(code > 255) /* Decompose string */
         {
           if(lzstack >= CBMLZSTACKSIZE)
+          {
+            io->xio_Flags |= XADIOF_ERROR;
             io->xio_Error = XADERR_DECRUNCH;
-          else
-            cd->Stack[lzstack++] = cd->Table[code].ext;
+            break;
+          }
+          cd->Stack[lzstack++] = cd->Table[code].ext;
           code = cd->Table[code].prefix;
         }
         xadIOPutChar(io, (finchar = code));
@@ -1178,6 +1193,12 @@ static xadUINT8 CRUNCHdecode(struct CrunchData *cd, xadUINT16 code)
   stackp = cd->stack;
   while(ep > cd->table + 255) /* i.e. code not atomic */
   {
+    if(stackp >= cd->stack + CRUNCH_TABLE_SIZE) /* the chain goes round */
+    {
+      cd->io->xio_Flags |= XADIOF_ERROR;
+      cd->io->xio_Error = XADERR_DECRUNCH;
+      return cd->entflg;
+    }
     *(stackp++) = ep->suffix;
     ep = cd->table + (ep->predecessor&0xFFF);
   }
@@ -1230,6 +1251,12 @@ xadINT32 CRUNCHuncrunch(struct xadInOut *io, xadUINT32 mode)
         if(pred == 0) /* end-of-file code */
           break; /* all lzw codes read */
 
+        if(cd->table[pred].predecessor == CRUNCH_EMPTY && cd->lastpr >= CRUNCH_TABLE_SIZE)
+        {
+          io->xio_Flags |= XADIOF_ERROR;
+          io->xio_Error = XADERR_DECRUNCH;
+          break;
+        }
         ep = cd->table + (cd->table[pred].predecessor == CRUNCH_EMPTY ? cd->lastpr : pred);
 
         /* walk back the lzw table starting with this code */
@@ -1394,7 +1421,9 @@ XADGETINFO(AMPK)
       (et.Type == AMPKENTRYTYPE_NEWDIR && dirSize >= 0x01000000) ||
       (et.Type != AMPKENTRYTYPE_NEWDIR && dirSize)))
       {
-        if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, skip-AMPKEntry_TRUESIZE, 0, ai)))
+        if(skip > ai->xai_InSize)
+          err = XADERR_ILLEGALDATA;
+        else if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, skip-AMPKEntry_TRUESIZE, 0, ai)))
         {
           if(ai->xai_InPos < ai->xai_InSize)
           {
@@ -1422,7 +1451,9 @@ XADGETINFO(AMPK)
           }
           break;
         case AMPKENTRYTYPE_NEWDIR:
-          if(!(err = xadHookAccess(XADM XADAC_READ, et.NameSize, dirname+dirnamesize, ai)))
+          if(dirnamesize + et.NameSize + 1 > sizeof(dirname))
+            err = XADERR_ILLEGALDATA;
+          else if(!(err = xadHookAccess(XADM XADAC_READ, et.NameSize, dirname+dirnamesize, ai)))
           {
             dirnamesize += et.NameSize;
             if((fi = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO,
@@ -1441,7 +1472,9 @@ XADGETINFO(AMPK)
           }
           break;
         case AMPKENTRYTYPE_FILE:
-          if(!(err = xadHookAccess(XADM XADAC_READ, et.NameSize, dirname+dirnamesize, ai)))
+          if(dirnamesize + et.NameSize > sizeof(dirname))
+            err = XADERR_ILLEGALDATA;
+          else if(!(err = xadHookAccess(XADM XADAC_READ, et.NameSize, dirname+dirnamesize, ai)))
           {
             if(!(err = xadHookAccess(XADM XADAC_READ, AMPKFile_TRUESIZE, &fl, ai)))
             {
@@ -1456,7 +1489,7 @@ XADGETINFO(AMPK)
                 {
                   fi->xfi_DataPos = ai->xai_InPos;
                   fi->xfi_PrivateInfo = (xadPTR) (xadUINT32) fl.CrunchType;
-                  fi->xfi_EntryInfo = ampktype[fl.CrunchType];
+                  fi->xfi_EntryInfo = fl.CrunchType < 4 ? ampktype[fl.CrunchType] : 0;
                   for(i = 0; i < dirnamesize + et.NameSize; ++i)
                     fi->xfi_FileName[i] = dirname[i];
                   fi->xfi_CrunchSize = fl.CrunchType ? crunchedSize : size;
@@ -1466,7 +1499,13 @@ XADGETINFO(AMPK)
                   &fi->xfi_Date, TAG_DONE);
                   fi->xfi_Protection = protection;
                   skip = crunchedSize - fi->xfi_CrunchSize;
-                  err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+                  if(fi->xfi_CrunchSize > ai->xai_InSize-ai->xai_InPos)
+                  { /* never seek backwards */
+                    if(!(err = xadAddFileEntryA(XADM fi, ai, 0)))
+                      err = XADERR_INPUT;
+                  }
+                  else
+                    err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
                 }
                 else
                   xadFreeObjectA(XADM fi, 0);
@@ -1616,7 +1655,8 @@ XADGETINFO(AmPlusUnpack)
       case MAKE_ID('V','E','R','S'):
       case MAKE_ID('D','I','S','K'):
       case MAKE_ID('P','R','E','F'):
-        err = xadHookAccess(XADM XADAC_INPUTSEEK, iff.Size, 0, ai);
+        err = iff.Size > ai->xai_InSize-ai->xai_InPos ? XADERR_INPUT :
+        xadHookAccess(XADM XADAC_INPUTSEEK, iff.Size, 0, ai);
         break;
       case MAKE_ID('M','K','D','R'):
         if((fi = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO,
@@ -1666,7 +1706,7 @@ XADGETINFO(AmPlusUnpack)
                       fi->xfi_DataPos = ai->xai_InPos;
                       fi->xfi_Flags = XADFIF_SEEKDATAPOS|XADFIF_EXTRACTONBUILD;
                       ((struct AmUnpackPriv *)fi->xfi_PrivateInfo)->Mode = dh.type;
-                      fi->xfi_EntryInfo = apuptype[dh.type];
+                      fi->xfi_EntryInfo = dh.type < 2 ? apuptype[dh.type] : 0;
                       ((struct AmUnpackPriv *)fi->xfi_PrivateInfo)->CRC = dh.crc;
                       if(id == MAKE_ID('H','E','L','P'))
                       {
@@ -1678,7 +1718,13 @@ XADGETINFO(AmPlusUnpack)
                       &fi->xfi_Date, TAG_DONE);
                       fi->xfi_Protection = sd.Protection;
                       fi->xfi_Size = sd.FileSize;
-                      err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, (ai->xai_InPos + (iff.Size+1)) & ~1, TAG_DONE);
+                      if(iff.Size > ai->xai_InSize-ai->xai_InPos)
+                      { /* never seek backwards */
+                        if(!(err = xadAddFileEntryA(XADM fi, ai, 0)))
+                          err = XADERR_INPUT;
+                      }
+                      else
+                        err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, (ai->xai_InPos + (iff.Size+1)) & ~1, TAG_DONE);
                     }
                     else
                       xadFreeObjectA(XADM fi, 0);
@@ -1738,7 +1784,7 @@ XADUNARCHIVE(AmPlusUnpack)
 
     data = fi->xfi_Size;
 
-    if((bufsize = data+3) > 51200) /* +3 to get longword rounding */
+    if((bufsize = (data > 51200 ? 51200 : data)+3) > 51200) /* +3 to get longword rounding */
       bufsize = 51200;
     if((buf = (xadUINT32 *) xadAllocVec(XADM bufsize, XADMEMF_PUBLIC)))
     {
@@ -1872,7 +1918,8 @@ static xadUINT16 MakeOlafCRC(xadUINT8 *Mem, xadINT32 Size)
 XADUNARCHIVE(CompDisk)
 {
   xadINT32 i, j, err = 0;
-  xadSTRPTR buf, buf2, dat[6]; /* dat == xadUINT32 compsize, xadUINT16 crc16 */
+  xadSTRPTR buf, buf2;
+  xadUINT8 dat[6]; /* dat == xadUINT32 compsize, xadUINT16 crc16 */
 
   if((buf = (xadSTRPTR) xadAllocVec(XADM 512*22*2, XADMEMF_PUBLIC))) /* 2 buffers */
   {
@@ -1896,7 +1943,9 @@ XADUNARCHIVE(CompDisk)
           err = xadHookAccess(XADM XADAC_READ, 512*22, buf, ai);
         else
         {
-          if(!(err = xadHookAccess(XADM XADAC_READ, j, buf2, ai)))
+          if(j < 0 || j > 512*22)
+            err = XADERR_ILLEGALDATA;
+          else if(!(err = xadHookAccess(XADM XADAC_READ, j, buf2, ai)))
           {
             struct xadInOut *io;
 
@@ -2162,6 +2211,8 @@ struct xadArchiveInfo *ai)
     {
       if(bits&(1<<i))
       {
+        if(endpos < blksize)
+          return XADERR_ILLEGALDATA;
         endpos -= blksize;
         if(endpos != i*blksize)
           xadCopyMem(XADM data+endpos, data+(i*blksize), blksize);
@@ -2217,7 +2268,7 @@ XADUNARCHIVE(LHWARP)
         lhw.oldmode = ofs;
         j = EndGetM32(lhw.crsize);
         l = EndGetM32(lhw.datasize);
-        if(l > 22*(512+16))
+        if(l < 0 || l > 22*(512+16))
           err = XADERR_ILLEGALDATA;
         else if(l) /* ignore empty store blocks */
         {
@@ -2410,8 +2461,14 @@ XADGETINFO(Arc)
                 fi->xfi_EntryInfo = arctypes[9];
             }
 
-            err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS,
-            ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+            if(fi->xfi_CrunchSize > ai->xai_InSize-ai->xai_InPos)
+            { /* never seek backwards */
+              if(!(err = xadAddFileEntryA(XADM fi, ai, 0)))
+                err = XADERR_INPUT;
+            }
+            else
+              err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS,
+              ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
           }
         }
       }
@@ -2485,7 +2542,7 @@ XADUNARCHIVE(Arc)
       break;
     case ARCMETHOD_PACKLZW:
       io->xio_PutFunc = xadIOPutFuncRLE90;
-      if(!xadIOGetChar(io) == 12)
+      if(xadIOGetChar(io) != 12)
         err = XADERR_DECRUNCH;
       else
         err = xadIO_Compress(io, 12|UCOMPBLOCK_MASK);
@@ -2621,6 +2678,10 @@ struct xadFileInfo *fi, xadUINT8 *data, struct xadMasterBase *xadMasterBase)
 
   xadCopyMem(XADM data,buf+254,254); /* store the last 254 bytes */
   /* first 254*2 bytes store older buffer and not current data */
+  if(fsize < 254) /* nothing follows, the entry is one sector */
+  {
+    i = 254*2; bufsize = 0;
+  }
   while(!err && fsize >= 254)
   {
     if(fsize < bufsize)
@@ -2781,7 +2842,13 @@ XADGETINFO(ArcCBM)
                 blocksize = ((blocksize+253)/254)*254 + ai->xai_InPos - insize;
                 if(blocksize > ai->xai_InSize)
                   blocksize = ai->xai_InSize;
-                err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, blocksize, TAG_DONE);
+                if(blocksize <= (xadINT32) (ai->xai_InPos-insize)) /* no progress */
+                {
+                  if(!(err = xadAddFileEntryA(XADM fi, ai, 0)))
+                    err = XADERR_ILLEGALDATA;
+                }
+                else
+                  err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, blocksize, TAG_DONE);
               }
               else
                 err = ArcCBMScanSize(ai, fi, data, xadMasterBase); /* also does addentry */
@@ -2958,7 +3025,9 @@ XADGETINFO(Warp)
     {
       if(Warp_RecogData(26, dat, xadMasterBase))
       {
-        if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, EndGetM32(dat+22), 0, ai)))
+        if(EndGetM32(dat+22) > ai->xai_InSize-ai->xai_InPos)
+          err = XADERR_ILLEGALDATA;
+        else if(!(err = xadHookAccess(XADM XADAC_INPUTSEEK, EndGetM32(dat+22), 0, ai)))
         {
           c = (dat[11] << 1) + (dat[12] == 'T' ? 0 : 1);
           if(!low || cur+1 != c)
@@ -3015,7 +3084,7 @@ XADUNARCHIVE(Warp)
 {
   xadUINT32 i, j;
   xadINT32 err = 0;
-  xadUINT8 dat[34];
+  xadUINT8 dat[26];
   struct xadInOut *io;
   xadSTRPTR inbuf, outbuf;
 
@@ -3024,7 +3093,7 @@ XADUNARCHIVE(Warp)
   {
     for(j = 0; !err && j < 2; ++j)
     {
-      if(!(err = xadHookAccess(XADM XADAC_READ, 34, dat, ai)))
+      if(!(err = xadHookAccess(XADM XADAC_READ, 26, dat, ai)))
         err = xadHookAccess(XADM XADAC_INPUTSEEK, EndGetM32(dat+22), 0, ai);
     }
   }
@@ -3039,7 +3108,9 @@ XADUNARCHIVE(Warp)
       {
         if(!(err = xadHookAccess(XADM XADAC_READ, 26, dat, ai)))
         {
-          if((io = xadIOAlloc(XADIOF_NOCRC32|XADIOF_NOCRC16, ai, xadMasterBase)))
+          if(EndGetM32(dat+22) > (512+16)*11)
+            err = XADERR_ILLEGALDATA;
+          else if((io = xadIOAlloc(XADIOF_NOCRC32|XADIOF_NOCRC16, ai, xadMasterBase)))
           {
             if(dat[19])
               io->xio_PutFunc = xadIOPutFuncRLE90;
@@ -3051,7 +3122,7 @@ XADUNARCHIVE(Warp)
             switch(dat[19])
             {
             case 1:
-              if(!xadIOGetChar(io) == 12)
+              if(xadIOGetChar(io) != 12)
                 err = XADERR_DECRUNCH;
               else
                 err = xadIO_Compress(io, 12|UCOMPBLOCK_MASK);

@@ -341,6 +341,7 @@ struct CABstate {
   xadUINT8 *outpos;             /* (high level) start of data to use up  */
   xadUINT16 outlen;              /* (high level) amount of data to use up */
   xadUINT8 split;               /* at which split in current folder?     */
+  xadUINT16 method;             /* which member of arcstate is in use    */
 
   /* to speed up the arrival of an error message for trashed files */
   struct CABfolder *lastfolder;
@@ -379,10 +380,10 @@ static const xadUINT16 CABZipcplext[] = /* Extra bits for literal codes 257..285
   4, 5, 5, 5, 5, 0, 99, 99}; /* 99==invalid */
 static const xadUINT16 CABZipcpdist[] = /* Copy offsets for distance codes 0..29 */
 { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385,
-513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577, 0, 0};
 static const xadUINT16 CABZipcpdext[] = /* Extra bits for distance codes */
 { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10,
-10, 11, 11, 12, 12, 13, 13};
+10, 11, 11, 12, 12, 13, 13, 99, 99}; /* 99==invalid */
 
 /* And'ing with CABZipmask[n] masks the lower n bits */
 static const xadUINT16 CABZipmask[17] = {
@@ -485,7 +486,7 @@ static xadINT32 CABZiphuft_build(CABSTATE, xadUINT32 *b, xadUINT32 n, xadUINT32 
     if ((j = *p++) != 0)
       ZIP(v)[ZIP(x)[j]++] = i;
   } while (++i < n);
-
+  n = ZIP(x)[g];                /* the number of values in it */
 
   /* Generate the Huffman codes and for each, make the table entries */
   ZIP(x)[0] = i = 0;                 /* first Huffman code is zero */
@@ -602,6 +603,9 @@ static xadINT32 CABZipinflate_codes(CABSTATE, struct CABZiphuft *tl, struct CABZ
   k = ZIP(bk);
   w = ZIP(window_posn);                       /* initialize window position */
 
+  if(!tl) /* damaged: no codes at all */
+    return 1;
+
   /* inflate the coded data */
   ml = CABZipmask[bl];                  /* precompute masks for speed */
   md = CABZipmask[bd];
@@ -620,12 +624,19 @@ static xadINT32 CABZipinflate_codes(CABSTATE, struct CABZiphuft *tl, struct CABZ
       } while ((e = (t = t->v.t + ((xadUINT32)b & CABZipmask[e]))->e) > 16);
     CABZIPDUMPBITS(t->b)
     if (e == 16)                /* then it's a literal */
+    {
+      if(w >= ZIPWSIZE)         /* more than a block can hold */
+        return 1;
       CAB(outbuf)[w++] = (xadUINT8)t->v.n;
+    }
     else                        /* it's an EOB or a length */
     {
       /* exit if end of block */
       if(e == 15)
         break;
+
+      if(!td)
+        return 1;
 
       /* get length of block to copy */
       CABZIPNEEDBITS(e)
@@ -646,6 +657,8 @@ static xadINT32 CABZipinflate_codes(CABSTATE, struct CABZiphuft *tl, struct CABZ
       CABZIPNEEDBITS(e)
       d = w - t->v.n - ((xadUINT32)b & CABZipmask[e]);
       CABZIPDUMPBITS(e)
+      if(w >= ZIPWSIZE || !n || n > ZIPWSIZE-w)
+        return 1;
       do
       {
         n -= (e = (e = ZIPWSIZE - ((d &= ZIPWSIZE-1) > w ? d : w)) > n ? n : e);
@@ -690,6 +703,9 @@ static xadINT32 CABZipinflate_stored(CABSTATE) /* "decompress" an inflated type 
   if (n != (xadUINT32)((~b) & 0xffff))
     return 1;                   /* error in compressed data */
   CABZIPDUMPBITS(16)
+
+  if(n > ZIPWSIZE-w)
+    return 1;
 
   /* read and output the compressed data */
   while(n--)
@@ -802,6 +818,9 @@ static xadINT32 CABZipinflate_dynamic(CABSTATE) /* decompress an inflated type 2
     return i;                   /* incomplete code set */
   }
 
+  if(!tl)
+    return 1;                   /* no codes at all */
+
   /* read in literal and distance code lengths */
   n = nl + nd;
   m = CABZipmask[bl];
@@ -820,7 +839,10 @@ static xadINT32 CABZipinflate_dynamic(CABSTATE) /* decompress an inflated type 2
       j = 3 + ((xadUINT32)b & 3);
       CABZIPDUMPBITS(2)
       if((xadUINT32)i + j > n)
+      {
+        CABZiphuft_free(cabstate, tl);
         return 1;
+      }
       while (j--)
         ll[i++] = l;
     }
@@ -830,7 +852,10 @@ static xadINT32 CABZipinflate_dynamic(CABSTATE) /* decompress an inflated type 2
       j = 3 + ((xadUINT32)b & 7);
       CABZIPDUMPBITS(3)
       if ((xadUINT32)i + j > n)
+      {
+        CABZiphuft_free(cabstate, tl);
         return 1;
+      }
       while (j--)
         ll[i++] = 0;
       l = 0;
@@ -841,7 +866,10 @@ static xadINT32 CABZipinflate_dynamic(CABSTATE) /* decompress an inflated type 2
       j = 11 + ((xadUINT32)b & 0x7f);
       CABZIPDUMPBITS(7)
       if ((xadUINT32)i + j > n)
+      {
+        CABZiphuft_free(cabstate, tl);
         return 1;
+      }
       while (j--)
         ll[i++] = 0;
       l = 0;
@@ -864,16 +892,20 @@ static xadINT32 CABZipinflate_dynamic(CABSTATE) /* decompress an inflated type 2
     return i;                   /* incomplete code set */
   }
   bd = ZIPDBITS;
-  CABZiphuft_build(cabstate, ll + nl, nd, 0, (xadUINT16 *) CABZipcpdist, (xadUINT16 *) CABZipcpdext, &td, &bd);
+  td = 0;
+  if(CABZiphuft_build(cabstate, ll + nl, nd, 0, (xadUINT16 *) CABZipcpdist, (xadUINT16 *) CABZipcpdext, &td, &bd) > 1)
+  { /* its tables are freed already, or were never made */
+    CABZiphuft_free(cabstate, tl);
+    return 1;
+  }
 
   /* decompress until an end-of-block code */
-  if(CABZipinflate_codes(cabstate, tl, td, bl, bd))
-    return 1;
+  i = CABZipinflate_codes(cabstate, tl, td, bl, bd);
 
   /* free the decoding tables, return */
   CABZiphuft_free(cabstate, tl);
   CABZiphuft_free(cabstate, td);
-  return 0;
+  return i;
 }
 
 static xadINT32 CABZipinflate_block(CABSTATE, xadINT32 *e) /* e == last block flag */
@@ -930,6 +962,8 @@ static xadINT32 CAB_ZIPdecompress(CABSTATE, int inlen, int outlen)
 
   do
   {
+    if(ZIP(inpos) > CAB(inbuf) + inlen + 8) /* read past the block */
+      return XADERR_ILLEGALDATA;
     if(CABZipinflate_block(cabstate, &e))
       return XADERR_ILLEGALDATA;
   } while(!e);
@@ -1239,6 +1273,8 @@ static xadINT32 CAB_QTMdecompress(CABSTATE, int inlen, int outlen) {
 
     /* if this is a match */
     if (selector >= 4) {
+      if (match_length > togo || match_offset > window_size)
+        return XADERR_ILLEGALDATA;
       rundest = window + window_posn;
       togo -= match_length;
 
@@ -1553,6 +1589,7 @@ static int make_decode_table(int nsyms,int nbits,xadUINT8 *length,xadUINT16 *tab
           for (fill = 0; fill < (xadUINT32) bit_num - nbits; fill++) {
             /* if this path hasn't been taken yet, 'allocate' two entries */
             if (table[leaf] == 0) {
+              if (next_symbol >= (1U << (nbits-1)) + nsyms) return 1; /* no room */
               table[(next_symbol << 1)] = 0;
               table[(next_symbol << 1) + 1] = 0;
               table[leaf] = next_symbol++;
@@ -1794,6 +1831,8 @@ static xadINT32 CAB_LZXdecompress(CABSTATE, int inlen, int outlen) {
             }
 
             /*D(("LZX: %ld,%ld\n",match_length,match_offset))*/
+            if (match_length > this_run || match_offset > window_size)
+              return XADERR_ILLEGALDATA;
             rundest = window + window_posn;
             this_run -= match_length;
 
@@ -1885,6 +1924,8 @@ static xadINT32 CAB_LZXdecompress(CABSTATE, int inlen, int outlen) {
             }
 
             /*D(("LZX: %ld,%ld\n",match_length,match_offset))*/
+            if (match_length > this_run || match_offset > window_size)
+              return XADERR_ILLEGALDATA;
             rundest = window + window_posn;
             this_run -= match_length;
 
@@ -1923,7 +1964,8 @@ static xadINT32 CAB_LZXdecompress(CABSTATE, int inlen, int outlen) {
     }
   }
 
-  if (togo != 0) return XADERR_ILLEGALDATA;
+  if (togo != 0 || (window_posn && window_posn < (xadUINT32) outlen))
+    return XADERR_ILLEGALDATA;
   xadCopyMem(XADM window + ((window_posn == 0) ? window_size : window_posn) -
     outlen, CAB(outbuf), (xadUINT32) outlen);
 
@@ -2128,7 +2170,7 @@ XADGETINFO(CAB) {
       /* read filename */
       namep = namebuf;
       do {
-        if ((namep - namebuf) > CAB_NAMEMAX) ERROR(NOMEMORY);
+        if ((namep - namebuf) >= CAB_NAMEMAX) ERROR(NOMEMORY);
         READ(namep, 1);
       } while (*namep++);
 
@@ -2151,7 +2193,8 @@ XADGETINFO(CAB) {
       nametags[1].ti_Data = (xadUINT32) (namep - namebuf);
       nametags[2].ti_Data = (xadUINT32) namebuf;
       fi->xfi_FileName = xadConvertNameA(XADM CHARSET_HOST, nametags);
-      if (!fi->xfi_FileName) ERROR(NOMEMORY);
+      if (!fi->xfi_FileName) { FREE(fi); ERROR(NOMEMORY); }
+      fi->xfi_Flags = XADFIF_XADSTRFILENAME;
 
       prottags[0].ti_Data = GETWORD(cffile_Attribs);
       prottags[1].ti_Data = (xadUINT32) &fi->xfi_Protection;
@@ -2215,13 +2258,15 @@ XADGETINFO(CAB) {
 
                 /* free the fileinfo kept for testing if last occurance */
                 if (x == cffileCONTINUED_FROM_PREV) {
-                  FREE(predfol->contfile);
+                  FREE(cfi->xfi_FileName);
+                  FREE(cfi);
                   predfol->contfile = NULL;
                 }
 
                 /* increase the number of splits */
-                if ((x = ++(predfol->num_splits)) > CAB_SPLITMAX)
+                if ((x = predfol->num_splits + 1) >= CAB_SPLITMAX)
                   ERROR(DATAFORMAT);
+                predfol->num_splits = x;
 
                 /* copy information across from the merged folder */
                 predfol->offsets[x]  = firstfol->offsets[0];
@@ -2262,7 +2307,7 @@ XADGETINFO(CAB) {
       /* if there's no folder, skip this file */
       if (!fi->xfi_PrivateInfo) {
         /* but only free it if never used again */
-        if (fi != lastfol->contfile) FREE(fi);
+        if (fi != lastfol->contfile) { FREE(fi->xfi_FileName); FREE(fi); }
         continue;
       }
       else {
@@ -2292,18 +2337,21 @@ XADGETINFO(CAB) {
   }
 
 exit_handler:
+  if (!ai->xai_PrivateClient) return err;
+
   /* free any continuation comparison files in use */
   fol = ((struct CABstate *) ai->xai_PrivateClient)->folders;
   for (; fol; fol=fol->next) {
     if (fol->contfile) {
       TAINT("incomplete folder merge");
+      FREE(fol->contfile->xfi_FileName);
       FREE(fol->contfile);
     }
   }
 
   /* fill in group crunched sizes */
   for (fi = ai->xai_FileInfo; fi; fi = fi->xfi_Next) {
-    fi->xfi_Flags = XADFIF_GROUPED;
+    fi->xfi_Flags |= XADFIF_GROUPED;
     if (!fi->xfi_Next || (CABFILEFOL(fi) != CABFILEFOL(fi->xfi_Next))) {
       fi->xfi_Flags |= XADFIF_ENDOFGROUP;
       fi->xfi_GroupCrSize = CABFILEFOL(fi)->comp_size;
@@ -2395,8 +2443,10 @@ static xadINT32 CAB_decompress(CABSTATE, xadUINT32 bytes, int save) {
 
       /* we shouldn't get blocks over CAB_INPUTMAX in size */
       data = CAB(inbuf) + inlen;
-      if ((inlen += (len = GETWORD(cfdata_CompressedSize))) > CAB_INPUTMAX)
+      len = GETWORD(cfdata_CompressedSize);
+      if ((xadUINT32) inlen + len > CAB_INPUTMAX)
         ERROR(INPUT);
+      inlen += len;
 
       READ(data, len);
 
@@ -2408,9 +2458,14 @@ static xadINT32 CAB_decompress(CABSTATE, xadUINT32 bytes, int save) {
 
       /* outlen=0 means this block was part of a split block */
       if ((outlen = GETWORD(cfdata_UncompressedSize)) == 0) {
+        if (CAB(split) >= CAB(current)->num_splits)
+          ERROR(ILLEGALDATA);
         CAB(split)++; SEEK(CAB(current)->offsets[CAB(split)]);
       }
     }
+
+    if (outlen > CAB_BLOCKMAX)
+      ERROR(ILLEGALDATA);
 
     /* decompress block */
     if ((err = CAB(decompress)(cabstate, inlen, outlen))) goto exit_handler;
@@ -2450,8 +2505,13 @@ XADUNARCHIVE(CAB) {
     xadUINT16 comptype = fol->comp_type;
 
     /* if the archiver has changed, call the old archiver's free() function */
-    if (CAB(free) && CAB(current) && ((comptype & cffoldCOMPTYPE_MASK)
-    != (CAB(current)->comp_type & cffoldCOMPTYPE_MASK))) CAB(free)(cabstate);
+    if ((comptype & cffoldCOMPTYPE_MASK) != CAB(method)) {
+      if (CAB(free)) CAB(free)(cabstate);
+      /* the archivers share this memory: do not leave them each other's data */
+      memset(&cabstate->arcstate, 0, sizeof(cabstate->arcstate));
+      CAB(method) = comptype & cffoldCOMPTYPE_MASK;
+    }
+    CAB(current) = NULL; /* until the new one is ready */
 
     switch (comptype & cffoldCOMPTYPE_MASK) {
     case cffoldCOMPTYPE_NONE:
@@ -2562,6 +2622,8 @@ XADGETINFO(CABEXE) {
   SKIP(CABEXE_START);
   READ(buf, readlen);
 
+  if (readlen < cfhead_SIZEOF)
+    ERROR(DATAFORMAT);
   readlen -= cfhead_SIZEOF;
   for (i=0, p=buf; i < readlen; i++, p++) {
 

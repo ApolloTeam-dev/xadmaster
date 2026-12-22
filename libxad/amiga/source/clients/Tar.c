@@ -157,16 +157,19 @@ XADGETINFO(Tar)
       break;
     ok = checktarsum(&th); /* check checksum and init ok */
     size = octtonum((xadSTRPTR)th.th_Size, 12, &ok);
+    if(size < 0) /* would seek backwards */
+      ok = 0;
 
     pos = ai->xai_InPos;
     if(ok && th.th_Typeflag == TF_LONGNAME)
     {
       if(longname)
         xadFreeObjectA(XADM longname, 0);
-      if((longname = xadAllocVec(XADM (xadUINT32)size, XADMEMF_ANY)))
+      if((longname = xadAllocVec(XADM (xadUINT32)size+1, XADMEMF_ANY)))
       {
         if(!(err = xadHookAccess(XADM XADAC_READ, (xadUINT32)size, longname, ai)))
         {
+          longname[size] = 0;
           size %= 512;
           if(size)
             err = xadHookAccess(XADM XADAC_INPUTSEEK, (xadUINT32)512-size, 0, ai);
@@ -179,10 +182,11 @@ XADGETINFO(Tar)
     {
       if(longlink)
         xadFreeObjectA(XADM longlink, 0);
-      if((longlink = xadAllocVec(XADM (xadUINT32)size, XADMEMF_ANY)))
+      if((longlink = xadAllocVec(XADM (xadUINT32)size+1, XADMEMF_ANY)))
       {
         if(!(err = xadHookAccess(XADM XADAC_READ, (xadUINT32)size, longlink, ai)))
         {
+          longlink[size] = 0;
           size %= 512;
           if(size)
             err = xadHookAccess(XADM XADAC_INPUTSEEK, (xadUINT32)512-size, 0, ai);
@@ -253,6 +257,7 @@ XADGETINFO(Tar)
           if(size)
             err = xadHookAccess(XADM XADAC_INPUTSEEK, (xadUINT32)512-size, 0, ai);
         }
+        xadFreeObjectA(XADM buf, 0);
       }
       else
         err = XADERR_NOMEMORY;
@@ -266,7 +271,7 @@ XADGETINFO(Tar)
       link = longlink ? longlink : (th.th_LinkName[0] ? (xadSTRPTR) th.th_LinkName : 0);
       a = strlen(name) + 1;
 
-      if(name[a-2] == '/')
+      if(a > 1 && name[a-2] == '/')
       {
         if(th.th_Typeflag == TF_AFILE || th.th_Typeflag == TF_FILE
         || th.th_Typeflag == TF_DIR)

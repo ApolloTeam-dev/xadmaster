@@ -73,11 +73,11 @@ struct ZAPdecr {
   ULONG bb, sum; UBYTE *i, *in, bl, err;
 };
 
-static INLINE ULONG ZAP_getlong(struct ZAPdecr *zd) {
+INLINE ULONG ZAP_getlong(struct ZAPdecr *zd) {
   UBYTE *in; if ((in=(zd->i -= 4)) < zd->in) {zd->err=XADERR_INPUT; return 0;}
   return EndGetM32(in);
 }
-static INLINE ULONG ZAP_getbits(struct ZAPdecr *zd, int n) {
+INLINE ULONG ZAP_getbits(struct ZAPdecr *zd, int n) {
   int x=0; ULONG bb = zd->bb;
   while (n--) {
     if (!zd->bl--) { zd->sum ^= (bb = ZAP_getlong(zd)); zd->bl = 31; }
@@ -181,6 +181,7 @@ ASM(LONG) ZAP_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
     ALLOC(UBYTE *, textin, tfsize);
     READ(textin, tfsize);
+    if (tfsize < 8 || EndGetM32(textin+tfsize-4) > 0x7FFFFFFE) ERROR(ILLEGALDATA);
     ti->xti_Size = EndGetM32(textin+tfsize-4);
     ALLOC(STRPTR, ti->xti_Text, ti->xti_Size+1);
     if ((err = ZAP_decrunch(textin, ti->xti_Text, tfsize))) goto exit_handler;
@@ -236,7 +237,7 @@ ASM(LONG) ZAP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
       /* read (possibly crunched) block into block buffer */
       READLONG(crlen);
-      if (crlen > ZAP_BLOCKSIZE) ERROR(INPUT);
+      if (crlen > ZAP_BLOCKSIZE || crlen < 8) ERROR(INPUT);
       READ(zs->data, crlen);
 
       /* if the block is crunched */
@@ -244,6 +245,7 @@ ASM(LONG) ZAP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         /* decrunch it to temp buffer */
         if (EndGetM32(zs->data+crlen-4) > ZAP_BLOCKSIZE) ERROR(OUTPUT);
         if ((err = ZAP_decrunch(zs->data, zs->temp, crlen))) goto exit_handler;
+        if (EndGetM32(zs->temp+4) > ZAP_BLOCKSIZE) ERROR(OUTPUT);
 
         /* un-RLE back to block buffer */
         ZAP_rledecode(zs->temp, zs->data);

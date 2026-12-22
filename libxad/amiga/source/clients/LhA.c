@@ -269,8 +269,11 @@ struct xadMasterBase *xadMasterBase)
         xadCopyMem(XADM comment2, fi->xfi_Comment, commentsize-1);
       if(!filename && !filename2)
       {
-        xadCopyMem(XADM dirname, fi->xfi_FileName, dirsize-1);
-        fi->xfi_Flags |= XADFIF_DIRECTORY;
+        if(dirname)
+        {
+          xadCopyMem(XADM dirname, fi->xfi_FileName, dirsize-1);
+          fi->xfi_Flags |= XADFIF_DIRECTORY;
+        }
       }
       else
       {
@@ -382,12 +385,27 @@ static xadINT32 LhAScanNext(xadUINT32 *lastpos, struct xadArchiveInfo *ai, struc
   return err;
 }
 
+static xadINT32 LhAAddEntry(struct xadFileInfo *fi, struct xadArchiveInfo *ai,
+struct xadMasterBase *xadMasterBase)
+{
+  xadINT32 err;
+
+  if(fi->xfi_CrunchSize > ai->xai_InSize - ai->xai_InPos)
+  { /* the next entry is outside the file, or before this one */
+    if(!(err = xadAddFileEntryA(XADM fi, ai, 0)))
+      err = XADERR_INPUT;
+    return err;
+  }
+  return xadAddFileEntry(XADM fi, ai, XAD_SETINPOS,
+  ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+}
+
 XADGETINFO(LhA)
 {
   struct xadFileInfo *fi;
   xadINT32 err = 0;
   xadUINT32 lastokpos = 0;
-  xadUINT8 buf[258];
+  xadUINT8 buf[288]; /* the name length can be larger than the header */
 
   while(ai->xai_InPos + 21 < ai->xai_InSize && !err)
   {
@@ -437,7 +455,7 @@ XADGETINFO(LhA)
             {
               if(cs)
                 xadCopyMem(XADM buf+22+fs+1, fi->xfi_Comment, cs);
-              if(buf[22+fs-1] == '/' || buf[22+fs-1] == 0xFF || buf[22+fs-1] == '\\')
+              if(fs && (buf[22+fs-1] == '/' || buf[22+fs-1] == 0xFF || buf[22+fs-1] == '\\'))
               {
                 fi->xfi_Flags |= XADFIF_DIRECTORY;
                 --fs;
@@ -500,7 +518,7 @@ XADGETINFO(LhA)
                 }
               }
 
-              err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+              err = LhAAddEntry(fi, ai, xadMasterBase);
             }
           }
           break;
@@ -522,7 +540,7 @@ XADGETINFO(LhA)
             else if(!(fi = LhAParseExt((xadSTRPTR)buf, ai, xadMasterBase)))
               err = ai->xai_LastError;
             else
-              err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+              err = LhAAddEntry(fi, ai, xadMasterBase);
           }
           break;
         case 2:
@@ -531,7 +549,7 @@ XADGETINFO(LhA)
             if(!(fi = LhAParseExt((xadSTRPTR)buf, ai, xadMasterBase)))
               err = ai->xai_LastError;
             else
-              err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+              err = LhAAddEntry(fi, ai, xadMasterBase);
           }
           break;
         default:
@@ -710,7 +728,7 @@ static void LHAmake_table(struct LhADecrData *dat, xadINT16 nchar, xadUINT8 bitl
   xadUINT16 count[17];  /* count of bitlen */
   xadUINT16 weight[17]; /* 0x10000ul >> bitlen */
   xadUINT16 start[17];  /* first code of bitlen */
-  xadUINT16 total;
+  xadUINT32 total;
   xadUINT32 i;
   xadINT32  j, k, l, m, n, avail;
   xadUINT16 *p;
@@ -726,16 +744,30 @@ static void LHAmake_table(struct LhADecrData *dat, xadINT16 nchar, xadUINT8 bitl
 
   /* count */
   for(i = 0; i < nchar; i++)
+  {
+    if(bitlen[i] > 16)
+    {
+      dat->io->xio_Error = XADERR_ILLEGALDATA;
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      return;
+    }
     count[bitlen[i]]++;
+  }
 
   /* calculate first code */
   total = 0;
   for(i = 1; i <= 16; i++)
   {
     start[i] = total;
-    total += weight[i] * count[i];
+    total += (xadUINT32) weight[i] * count[i];
   }
-  if(total & 0xFFFF)
+  if(!total) /* no codes at all: every entry is value 0 with length 0 */
+  {
+    for(i = 0; i < (1UL << tablebits); i++)
+      table[i] = 0;
+    return;
+  }
+  if(total != 0x10000) /* the codes must fill the table exactly */
   {
     dat->io->xio_Error = XADERR_ILLEGALDATA;
     dat->io->xio_Flags |= XADIOF_ERROR;
@@ -804,6 +836,12 @@ static void LHAread_pt_len(struct LhADecrData *dat, xadINT16 nn, xadINT16 nbit, 
   if(!(n = LHAgetbits(dat, nbit)))
   {
     c = LHAgetbits(dat, nbit);
+    if(c >= nn)
+    {
+      dat->io->xio_Error = XADERR_ILLEGALDATA;
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      return;
+    }
     for(i = 0; i < nn; i++)
       dat->d.st.pt_len[i] = 0;
     for(i = 0; i < 256; i++)
@@ -845,9 +883,18 @@ static void LHAread_c_len(struct LhADecrData *dat)
 {
   xadINT16 i, c, n;
 
+  if(dat->io->xio_Error)
+    return;
+
   if(!(n = LHAgetbits(dat, CBIT)))
   {
     c = LHAgetbits(dat, CBIT);
+    if(c >= NC)
+    {
+      dat->io->xio_Error = XADERR_ILLEGALDATA;
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      return;
+    }
     for(i = 0; i < NC; i++)
       dat->d.st.c_len[i] = 0;
     for(i = 0; i < 4096; i++)
@@ -855,6 +902,12 @@ static void LHAread_c_len(struct LhADecrData *dat)
   }
   else
   {
+    if(n > NC)
+    {
+      dat->io->xio_Error = XADERR_ILLEGALDATA;
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      return;
+    }
     i = 0;
     while(i < n)
     {
@@ -882,7 +935,7 @@ static void LHAread_c_len(struct LhADecrData *dat)
           c = LHAgetbits(dat, 4) + 3;
         else
           c = LHAgetbits(dat, CBIT) + 20;
-        while(--c >= 0)
+        while(--c >= 0 && i < NC)
           dat->d.st.c_len[i++] = 0;
       }
       else
@@ -900,10 +953,18 @@ static xadUINT16 LHAdecode_c_st1(struct LhADecrData *dat)
 
   if(!dat->d.st.blocksize)
   {
+    if(dat->io->xio_Flags & XADIOF_LASTINBYTE) /* no room for a block header */
+    {
+      dat->io->xio_Error = XADERR_DECRUNCH;
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      return 0;
+    }
     dat->d.st.blocksize = LHAgetbits(dat, 16);
     LHAread_pt_len(dat, NT, TBIT, 3);
     LHAread_c_len(dat);
     LHAread_pt_len(dat, dat->d.st.np, dat->d.st.pbit, -1);
+    if(dat->io->xio_Error)
+      return 0;
   }
   dat->d.st.blocksize--;
   j = dat->d.st.c_table[dat->bitbuf >> 4];
@@ -1332,7 +1393,7 @@ static void LHAdecode_start_st0(struct LhADecrData *dat)
   dat->d.st.n_max = 286;
   dat->d.st.maxmatch = MAXMATCH;
   LHAinit_getbits(dat);
-  dat->d.st.np = 1 << (MAX_DICBIT - 6);
+  dat->d.st.np = 1 << (13 - 6); /* -lh3- has a window of 8 KB */
 }
 
 static void LHAread_tree_c(struct LhADecrData *dat) /* read tree from file */
@@ -1349,6 +1410,12 @@ static void LHAread_tree_c(struct LhADecrData *dat) /* read tree from file */
     if(++i == 3 && dat->d.st.c_len[0] == 1 && dat->d.st.c_len[1] == 1 && dat->d.st.c_len[2] == 1)
     {
       c = LHAgetbits(dat, CBIT);
+      if(c >= N1)
+      {
+        dat->io->xio_Error = XADERR_ILLEGALDATA;
+        dat->io->xio_Flags |= XADIOF_ERROR;
+        return;
+      }
       memset(dat->d.st.c_len, 0, N1);
       for(i = 0; i < 4096; i++)
         dat->d.st.c_table[i] = c;
@@ -1363,19 +1430,20 @@ static void LHAread_tree_p(struct LhADecrData *dat) /* read tree from file */
   xadINT32 i, c;
 
   i = 0;
-  while(i < NP)
+  while(i < dat->d.st.np)
   {
     dat->d.st.pt_len[i] = LHAgetbits(dat, LENFIELD);
     if(++i == 3 && dat->d.st.pt_len[0] == 1 && dat->d.st.pt_len[1] == 1 && dat->d.st.pt_len[2] == 1)
     {
-      c = LHAgetbits(dat, MAX_DICBIT - 6);
-      for(i = 0; i < NP; i++)
-        dat->d.st.c_len[i] = 0;
+      c = LHAgetbits(dat, 13 - 6);
+      for(i = 0; i < dat->d.st.np; i++)
+        dat->d.st.pt_len[i] = 0;
       for(i = 0; i < 256; i++)
-        dat->d.st.c_table[i] = c;
+        dat->d.st.pt_table[i] = c;
       return;
     }
   }
+  LHAmake_table(dat, dat->d.st.np, dat->d.st.pt_len, 8, dat->d.st.pt_table);
 }
 
 static xadUINT16 LHAdecode_c_st0(struct LhADecrData *dat)
@@ -1384,6 +1452,12 @@ static xadUINT16 LHAdecode_c_st0(struct LhADecrData *dat)
 
   if(!dat->d.st.blocksize) /* read block head */
   {
+    if(dat->io->xio_Flags & XADIOF_LASTINBYTE) /* no room for a block header */
+    {
+      dat->io->xio_Error = XADERR_DECRUNCH;
+      dat->io->xio_Flags |= XADIOF_ERROR;
+      return 0;
+    }
     dat->d.st.blocksize = LHAgetbits(dat, BUFBITS); /* read block blocksize */
     LHAread_tree_c(dat);
     if(LHAgetbits(dat, 1))
@@ -1393,8 +1467,10 @@ static xadUINT16 LHAdecode_c_st0(struct LhADecrData *dat)
     else
     {
       LHAready_made(dat, 1);
+      LHAmake_table(dat, dat->d.st.np, dat->d.st.pt_len, 8, dat->d.st.pt_table);
     }
-    LHAmake_table(dat, NP, dat->d.st.pt_len, 8, dat->d.st.pt_table);
+    if(dat->io->xio_Error)
+      return 0;
   }
   dat->d.st.blocksize--;
   j = dat->d.st.c_table[dat->bitbuf >> 4];
@@ -1463,11 +1539,24 @@ static xadINT32 PMARC2_tree_get(struct LhADecrData *dat, struct PMARC2_Tree *t)
   return i & 0x7F;
 }
 
+static void PMARC2_tree_bad(struct LhADecrData *dat, struct PMARC2_Tree *t)
+{
+  t->root = 128; /* a leaf, so PMARC2_tree_get ends */
+  dat->io->xio_Error = XADERR_ILLEGALDATA;
+  dat->io->xio_Flags |= XADIOF_ERROR;
+}
+
 static void PMARC2_tree_rebuild(struct LhADecrData *dat, struct PMARC2_Tree *t,
 xadUINT8 bound, xadUINT8 mindepth, xadUINT8 * table)
 {
   xadUINT8 d;
   xadINT32 i, curr, empty, n;
+
+  if(mindepth >= bound)
+  {
+    PMARC2_tree_bad(dat, t);
+    return;
+  }
 
   t->root = 0;
   memset(t->leftarr, 0, bound);
@@ -1504,6 +1593,11 @@ xadUINT8 bound, xadUINT8 mindepth, xadUINT8 * table)
           t->rightarr[curr] = empty;
           for(;;)
           {
+            if(empty >= bound)
+            {
+              PMARC2_tree_bad(dat, t);
+              return;
+            }
             dat->d.pm.parentarr[empty] = curr;
             curr = empty;
             empty++;
@@ -1515,6 +1609,11 @@ xadUINT8 bound, xadUINT8 mindepth, xadUINT8 * table)
           }
         }
       }
+    }
+    if(empty >= bound) /* the codes do not fill the tree */
+    {
+      PMARC2_tree_bad(dat, t);
+      return;
     }
     if(t->leftarr[curr] == 0)
       t->leftarr[curr] = empty;
@@ -1610,10 +1709,10 @@ static void LHAdecode_start_pm2(struct LhADecrData *dat)
 
   dat->d.pm.tree1.leftarr = dat->d.pm.tree1left;
   dat->d.pm.tree1.rightarr = dat->d.pm.tree1right;
-/*  dat->d.pm.tree1.root = 0; */
+  dat->d.pm.tree1.root = 128; /* a leaf, until there is a tree */
   dat->d.pm.tree2.leftarr = dat->d.pm.tree2left;
   dat->d.pm.tree2.rightarr = dat->d.pm.tree2right;
-/*  dat->d.pm.tree2.root = 0; */
+  dat->d.pm.tree2.root = 128;
 
   dat->d.pm.dicsiz1 = (1 << dat->DicBit) - 1;
   LHAinit_getbits(dat);
@@ -1697,6 +1796,13 @@ static xadUINT16 LHAdecode_c_pm2(struct LhADecrData *dat)
   if(dat->d.pm.gettree1 < 23)
   {
     return (xadUINT16) (PMARC2_OFFSET + 2 + (dat->d.pm.gettree1 - 8));
+  }
+
+  if(dat->d.pm.gettree1 > 28)
+  {
+    dat->io->xio_Error = XADERR_ILLEGALDATA;
+    dat->io->xio_Flags |= XADIOF_ERROR;
+    return 0;
   }
 
   return (xadUINT16) (PMARC2_OFFSET + PMARC2_repeatBase[dat->d.pm.gettree1 - 23]
@@ -2106,6 +2212,7 @@ struct ZooPrivate {
 XADGETINFO(Zoo)
 {
   xadINT32 err, var;
+  xadUINT32 num = 0;
   xadUINT8 data[4];
   struct ZooDir zd;
   struct xadFileInfo *fi;
@@ -2124,6 +2231,8 @@ XADGETINFO(Zoo)
         err = XADERR_ILLEGALDATA;
       else if(!EndGetI32(zd.NextDir))
         break;
+      else if(++num > ai->xai_InSize/51) /* more than fit: goes round */
+        err = XADERR_ILLEGALDATA;
       else
       {
         xadUINT32 namesize = 0, commsize;
@@ -2145,12 +2254,17 @@ XADGETINFO(Zoo)
               {
                 if(!(err = xadHookAccess(XADM XADAC_READ, (xadUINT32)var+3, varpart, ai)))
                 {
-                  if(varpart[3])
+                  if((xadUINT8) varpart[3] + (xadUINT8) varpart[4] + 5 > var+3)
+                    err = XADERR_ILLEGALDATA;
+                  else
                   {
-                    filename = varpart+5;
-                    namesize = varpart[3]-1;
+                    if(varpart[3])
+                    {
+                      filename = varpart+5;
+                      namesize = varpart[3]-1;
+                    }
+                    namesize += varpart[4]; /* directory size */
                   }
-                  namesize += varpart[4]; /* directory size */
                 }
               }
               else
@@ -2176,7 +2290,7 @@ XADGETINFO(Zoo)
             fi->xfi_DataPos = EndGetI32(zd.Offset);
             fi->xfi_Size = EndGetI32(zd.Size);
             fi->xfi_CrunchSize = EndGetI32(zd.CompSize);
-            if(varpart)
+            if(varpart && (xadUINT8) varpart[3] + (xadUINT8) varpart[4] + 13 <= var+3)
             {
               fi->xfi_Generation = EndGetI16(varpart+varpart[3]+varpart[4]+5+6);
               /* Protectionformat in EndGetI32(varpart+varpart[3]+varpart[4]+5+2) unknown! */
@@ -2274,11 +2388,23 @@ static xadINT32 ZOOlzd(struct xadInOut *io)
           free_code = ZOOFIRST_FREE;
 
           fin_char = k = old_code = cur_code = xadIOGetBitsLow(io, nbits);
+          if(cur_code > 255 && cur_code != ZOOZ_EOF)
+          {
+            io->xio_Error = XADERR_ILLEGALDATA;
+            io->xio_Flags |= XADIOF_ERROR;
+            break;
+          }
           if(cur_code != ZOOZ_EOF)
             xadIOPutChar(io, k);
         }
         else
         {
+          if(cur_code > free_code)
+          {
+            io->xio_Error = XADERR_ILLEGALDATA;
+            io->xio_Flags |= XADIOF_ERROR;
+            break;
+          }
           in_code = cur_code;
           if(cur_code >= free_code) /* if code not in table (k<w>k<w>k) */
           {
@@ -2297,14 +2423,17 @@ static xadINT32 ZOOlzd(struct xadInOut *io)
           while(stack_pointer)
             xadIOPutChar(io, zd->stack[--stack_pointer]);
 
-          zd->table[free_code].z_ch = k;                /* save suffix char */
-          zd->table[free_code].next = old_code;         /* save prefix code */
-          if(++free_code >= max_code)
+          if(free_code < ZOOMAXMAX+10)
           {
-            if(nbits < ZOOMAXBITS)
+            zd->table[free_code].z_ch = k;              /* save suffix char */
+            zd->table[free_code].next = old_code;       /* save prefix code */
+            if(++free_code >= max_code)
             {
-              nbits++;
-              max_code = max_code << 1;         /* double max_code */
+              if(nbits < ZOOMAXBITS)
+              {
+                nbits++;
+                max_code = max_code << 1;       /* double max_code */
+              }
             }
           }
           old_code = in_code;
@@ -2463,8 +2592,8 @@ static xadINT32 ArjScanNext(xadUINT32 *lastpos, struct xadArchiveInfo *ai, struc
     if((err = xadHookAccess(XADM XADAC_INPUTSEEK, i, 0, ai)))
       return err;
 
-  if((fsize = ai->xai_InSize-ai->xai_InPos) < 15)
-    return 0;
+  if((fsize = ai->xai_InSize-ai->xai_InPos) < 15) /* nothing more, go to the end */
+    return xadHookAccess(XADM XADAC_INPUTSEEK, fsize, 0, ai);
 
   if((bufsize = ARJBUFFSIZE) > fsize)
     bufsize = fsize;
@@ -2511,7 +2640,7 @@ XADGETINFO(Arj)
   struct ArjHeader *ah;
   struct ArjPrivate *ap = 0;
 
-  if(!(ah = (struct ArjHeader *) xadAllocVec(XADM 2600, XADMEMF_PUBLIC)))
+  if(!(ah = (struct ArjHeader *) xadAllocVec(XADM 2600+12, XADMEMF_PUBLIC)))
     return XADERR_NOMEMORY;
 
   while(!err && ai->xai_InPos < ai->xai_InSize)
@@ -2552,6 +2681,10 @@ XADGETINFO(Arj)
               xadUINT32 namelength, commentlength;
               xadSTRPTR n;
 
+              /* the CRC is checked, its place ends name and comment */
+              ((xadSTRPTR)ah)[hs+4] = ((xadSTRPTR)ah)[hs+5] = 0;
+              if(ah->arj_FirstHeaderSize > hs)
+                ah->arj_FirstHeaderSize = hs;
               n = ((xadSTRPTR)ah)+4+ah->arj_FirstHeaderSize;
               for(namelength = 0; n[namelength]; ++namelength)
                 ;
@@ -2591,14 +2724,19 @@ XADGETINFO(Arj)
                     lfi->xfi_Flags |= XADFIF_CRYPTED;
                     ai->xai_Flags |= XADAIF_CRYPTED;
                   }
-                  if(ap->CrSize)
+                  if(ap->CrSize > ai->xai_InSize - ai->xai_InPos)
+                    err = XADERR_INPUT;
+                  else if(ap->CrSize)
                     err = xadHookAccess(XADM XADAC_INPUTSEEK, ap->CrSize, 0, ai);
                 }
               }
               else if(!(fi = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO, XAD_OBJNAMESIZE,
               namelength, commentlength ? XAD_OBJCOMMENTSIZE : TAG_IGNORE, commentlength+1,
               XAD_OBJPRIVINFOSIZE, sizeof(struct ArjPrivate), TAG_DONE)))
+              {
+                xadFreeObjectA(XADM ah, 0);
                 return XADERR_NOMEMORY;
+              }
               else
               {
                 if(lfi)
@@ -2637,9 +2775,9 @@ XADGETINFO(Arj)
                   ai->xai_Flags |= XADAIF_CRYPTED;
                 }
 
-                fi->xfi_EntryInfo = arjtypes[ah->arj_Method];
+                fi->xfi_EntryInfo = ah->arj_Method < 5 ? arjtypes[ah->arj_Method] : 0;
 
-                err = xadAddFileEntry(XADM fi,  ai, XAD_SETINPOS, ai->xai_InPos+fi->xfi_CrunchSize, TAG_DONE);
+                err = LhAAddEntry(fi, ai, xadMasterBase);
                 lfi = fi;
               }
             } /* valid CRC ? */
@@ -2800,7 +2938,7 @@ XADUNARCHIVE(Arj)
         io->xio_InSize = ap->CrSize;
         io->xio_OutSize = ap->Size;
         io->xio_CRC32 = (xadUINT32) ~0;
-        if(ai->xai_Password)
+        if(ap->Flags & ARJFLAG_GARBLED)
         {
           io->xio_InFunc = ARJDecrypt;
           io->xio_InFuncPrivate = &ac;
@@ -3043,8 +3181,8 @@ XADCLIENT(LhAEXE) {
   XADMASTERVERSION,
   LHAEXE_VERSION,
   LHAEXE_REVISION,
-  44,
-  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO,
+  84,
+  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO|XADCF_FREEXADSTRINGS,
   XADCID_LHAEXE,
   "LhA MS-EXE",
   XADRECOGDATAP(LhAEXE),
@@ -3060,7 +3198,7 @@ XADCLIENT(LhAC64SFX) {
   LHAC64SFX_VERSION,
   LHAC64SFX_REVISION,
   0xE90,
-  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO,
+  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO|XADCF_FREEXADSTRINGS,
   XADCID_LHAC64SFX,
   "LhA C64 SFX",
   XADRECOGDATAP(LhAC64SFX),
@@ -3076,7 +3214,7 @@ XADCLIENT(LhASFX) {
   LHASFX_VERSION,
   LHASFX_REVISION,
   0x30,
-  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO,
+  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO|XADCF_FREEXADSTRINGS,
   XADCID_LHASFX,
   "LhA SFX",
   XADRECOGDATAP(LhASFX),
@@ -3091,8 +3229,8 @@ XADFIRSTCLIENT(LhA) {
   XADMASTERVERSION,
   LHA_VERSION,
   LHA_REVISION,
-  4,
-  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO,
+  7,
+  XADCF_FILEARCHIVER|XADCF_FREEFILEINFO|XADCF_FREESPECIALINFO|XADCF_FREEXADSTRINGS,
   XADCID_LHA,
   "LhA",
   XADRECOGDATAP(LhA),

@@ -35,10 +35,22 @@
 #include <proto/exec.h>
 #define SysBase xadMasterBase->xmb_SysBase
 #endif
+#ifdef XAD_GUARD /* test builds only, see apollo/guard.h */
+#undef SysBase
+#include "../../apollo/guard.h"
+#define SysBase xadMasterBase->xmb_SysBase
+#undef AllocMem
+#undef FreeMem
+#define AllocMem(size,flags) guard_alloc(xadMasterBase, size, flags)
+#define FreeMem(obj,size) guard_free(xadMasterBase, obj, size, (obj)->xo_Type)
+#endif
 
 FUNCxadAllocVec /* xadSize size, xadUINT32 flags */
 {
   struct xadObject *obj;
+
+  if(size > 0x7FFFFFFF) /* from a damaged archive; the sum below would wrap */
+    return 0;
 
   size += sizeof(struct xadObject);
   if((obj = (struct xadObject *) AllocMem(size, flags)))
@@ -116,6 +128,9 @@ FUNCxadAllocObject /* xadUINT32 type, xadTAGPTR tags */
       if((ti = FindTagItem(XAD_OBJPRIVINFOSIZE, tags)))
         psize = ti->ti_Data;
 
+      if((nsize | csize | psize) > 0x0FFFFFFF)
+        break;
+
       if((obj = xadAllocVec(XADM nsize + csize + psize + sizeof(struct xadFileInfo),
       XADMEMF_PUBLIC|XADMEMF_CLEAR)))
       {
@@ -139,6 +154,9 @@ FUNCxadAllocObject /* xadUINT32 type, xadTAGPTR tags */
         bsize = ti->ti_Data;
       if((ti = FindTagItem(XAD_OBJPRIVINFOSIZE, tags)))
         psize = (ti->ti_Data+3)&(~3);   /* rounded to long */
+      if((bsize | psize) > 0x0FFFFFFF)
+        break;
+
       if((obj = xadAllocVec(XADM bsize + psize + sizeof(struct xadDiskInfo),
       XADMEMF_PUBLIC|XADMEMF_CLEAR)))
       {

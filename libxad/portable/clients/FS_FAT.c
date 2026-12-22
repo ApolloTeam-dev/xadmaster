@@ -140,6 +140,7 @@ struct FATPrivate {
 struct FATDiskParseData
 {
   xadUINT32               Corrupt;
+  xadUINT32               NumClusters; /* directory clusters read so far */
   xadUINT32               MaxEntries;
   struct xadArchiveInfo * ai;
   struct xadMasterBase *  MasterBase;
@@ -186,13 +187,20 @@ static xadINT32 FATparsedir(struct FATDiskParseData *pd, xadINT32 pos, xadINT32 
 
   while(!stop && !err)
   {
+    /* each cluster is used once at most, more means the chain goes round */
+    if(++pd->NumClusters > FATPI(ai)->MaxNumClusters+1)
+    {
+      ++pd->Corrupt; break;
+    }
     if(pd->MaxEntries)
       numentr = pd->MaxEntries*32; /* FAT12 and FAT16 master directory is limited */
     else
       numentr = FATPI(ai)->ClusterSize;
 
     if(pos + numentr > ai->xai_InSize)
-      ++pd->Corrupt;
+    {
+      ++pd->Corrupt; stop = 1;
+    }
     else
     {
       numentr /= FATPI(ai)->SecSize;
@@ -223,7 +231,10 @@ static xadINT32 FATparsedir(struct FATDiskParseData *pd, xadINT32 pos, xadINT32 
                 if(mem[i]&0x40)
                   name[13] = 0;
                 else
+                {
                   xadCopyMem(XADM name, name+13, 512-13);
+                  name[511] = 0;
+                }
                 str = name;
                 LFN = ((mem[i]&0x3F)<<8)+mem[i+13];
                 for(j =  1; j < 11; j += 2)
@@ -365,7 +376,7 @@ XADGETINFO(FSFAT)
 
         if(type == FATTYPE_FAT12 || type == FATTYPE_FAT16)
         {
-          if(!(s = EndGetI16(mem+22) * EndGetI16(mem+11)))
+          if(!(s = EndGetI16(mem+22) * EndGetI16(mem+11)) || !mem[13] || s > ai->xai_InSize)
             err = XADERR_FILESYSTEM;
           else if((ai->xai_PrivateClient = xadAllocVec(XADM s-1+sizeof(struct FATPrivate), XADMEMF_CLEAR)))
           {
@@ -388,7 +399,7 @@ XADGETINFO(FSFAT)
                 struct FATDiskParseData pd;
                 struct xadFileInfo *fi;
 
-                pd.Corrupt = 0;
+                pd.Corrupt = pd.NumClusters = 0;
                 pd.ai = ai;
                 pd.FileList = pd.DirList = pd.CurDir = 0;
                 pd.MasterBase = xadMasterBase;
@@ -428,7 +439,9 @@ XADGETINFO(FSFAT)
         else /* FAT32 */
         {
           s = EndGetI32(mem+36) * EndGetI16(mem+11);
-          if((ai->xai_PrivateClient = xadAllocVec(XADM s-1+sizeof(struct FATPrivate), XADMEMF_CLEAR)))
+          if(!s || !mem[13] || s > ai->xai_InSize)
+            err = XADERR_FILESYSTEM;
+          else if((ai->xai_PrivateClient = xadAllocVec(XADM s-1+sizeof(struct FATPrivate), XADMEMF_CLEAR)))
           {
             FATPI(ai)->Type = type;
             FATPI(ai)->SecSize = EndGetI16(mem+11);
@@ -447,7 +460,7 @@ XADGETINFO(FSFAT)
                 struct FATDiskParseData pd;
                 struct xadFileInfo *fi;
 
-                pd.Corrupt = 0;
+                pd.Corrupt = pd.NumClusters = 0;
                 pd.ai = ai;
                 pd.FileList = pd.DirList = pd.CurDir = 0;
                 pd.MasterBase = xadMasterBase;
@@ -508,10 +521,12 @@ XADUNARCHIVE(FSFAT)
 
   i = ai->xai_CurFile->xfi_Size;
   block = (xadUINT32) ai->xai_CurFile->xfi_PrivateInfo;
+  if(i > ai->xai_InSize)
+    return XADERR_ILLEGALDATA;
   while(i && !err)
   {
     s = FATPI(ai)->StartBlock+(block-2)*FATPI(ai)->ClusterSize;
-    if(s + FATPI(ai)->ClusterSize > ai->xai_InSize)
+    if(block > FATPI(ai)->MaxNumClusters || s + FATPI(ai)->ClusterSize > ai->xai_InSize)
       err = XADERR_ILLEGALDATA;
     else if(s == ai->xai_InPos || !(err = xadHookAccess(XADM XADAC_INPUTSEEK, s-ai->xai_InPos, 0, ai)))
     {

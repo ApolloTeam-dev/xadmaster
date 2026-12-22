@@ -1,0 +1,49 @@
+# Memory
+
+## Where the source comes from
+
+- Upstream: https://github.com/Hagbard-Celin/xadmaster_Amiga_68k, commit
+  7d30564 (14 December 2026, TestBuild 6). Its author takes no pull requests.
+- The history here is filtered (Willem, 22 December 2026): `testfiles/` and
+  `support/` are removed from every commit and tag. They held other people's
+  programs, archives and documents with unclear terms, and mail samples with
+  private names and addresses. All 18 commits keep author, dates and message,
+  and the other files are identical, but the commit ids differ from upstream.
+- So upstream fixes are taken over one by one (cherry-pick or patch), never
+  merged. Never push a ref from an unfiltered clone to this repository.
+
+## Decisions (plan of 22 December 2026)
+
+- Delivery as its own module in ApolloSoftware.
+- RAR: a new client on the current unRAR source. 7z: on the LZMA SDK.
+- ISO9660 is rewritten; the other 16 clients without source stay as the
+  freeware binaries.
+- LhA, LZX, Zip (with gzip), Tar and bzip2 are inside the library again, as in
+  12.1. Upstream had moved them to LIBS:xad.
+
+## Facts
+
+- The upstream `xadGetFilename` tested the character mask with `& 3` instead
+  of `& 7`.
+- libnix `stricmp`/`strnicmp` use a global UtilityBase that a library never
+  opens, and `sprintf` pulls in stdio. `apollo/runtime.c` has replacements.
+- The XPK developer headers are not in ApolloCrossDev and may not go into this
+  repository (non-commercial licence). They come from Aminet, see README.
+  Without them XPK-packed data is refused (`XAD_NO_XPK`). R10 does not ship
+  `xpkmaster.library`.
+- `make` does not rebuild when only flags change: use another `OUT`.
+- GCC merged the decryption path of Zip into the byte reader, so every input
+  byte saved and restored eight registers. Keep rare paths in a function of
+  their own that is not inlined.
+- `xadUnDisk` waits for a key on unknown data: give scripts `<NIL:`.
+- Zip borrows the mask table of DMS when `XADMASTERFILE` is defined, and AMPK
+  borrows two tables the same way. With DMS in its own file the borrowed table
+  is silently all zeros. Check this for every client that is built in or out.
+- Test 13 on a V4 without touching the disk: put it in a drawer in RAM: and
+  place that drawer first in the LIBS: assign, then `avail flush`. A program
+  with a `libs` drawer beside it loads from there first.
+- A test on DEV sees no crash by itself: its crash catcher is off. Use the
+  build with `EXTRA=-DXAD_GUARD OUT=build-guard`, which writes overwrites and
+  blocks still in use to `RAM:xadguard.log`. Never ship it.
+- A good archive says nothing about a decoder on damaged data: the CAB fault
+  was as old as the client.
