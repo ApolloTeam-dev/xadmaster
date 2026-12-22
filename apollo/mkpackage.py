@@ -21,8 +21,8 @@ xadmaster.library unpacks archives and disk images for other programs, such
 as DOpus Ultimate. This version is built with GCC for the 68080. It is a test
 version.
 
-New in 13.2: zip and LhA archives unpack in less than half the time of 12.1,
-LZX archives in about three quarters. 7z archives with a password open in
+New in 13.2: unpacking takes less time than with 12.1: zip 40 to 55%% less,
+LhA about 65%% less, LZX about 20%% less. 7z archives with a password open in
 about half the time of 13.1.
 
 New in 13.1: RAR 3 to 5 and 7z, solid, encrypted and in several parts.
