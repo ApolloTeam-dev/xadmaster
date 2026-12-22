@@ -31,7 +31,7 @@ messages. That holds for 52 of the 54; the other two are the LhA archives.
 
 ## Speed
 
-2033 files, 22 MB, unpacked from RAM: to RAM:, three runs, median.
+2033 files, 17 MB, unpacked from RAM: to RAM:, three runs, median.
 
 | Format | 12.1 | 13 | Difference |
 |---|---|---|---|

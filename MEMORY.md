@@ -65,3 +65,8 @@
   `__init_eh()` too, or the next user registers them twice.
 - `PASSWORD password` on a command line: ReadArgs takes the second word as the
   keyword again. Put the value in quotes.
+- Compare times only within one session on the V4: the same 12.1 library took
+  18 to 30 s for the same zip on one day.
+- Long match copies, a sorted table build for LZX and a faster `xadCopyMem`
+  were measured and gave nothing; do not try them again without a new reason.
+- `apollo/sha256.s` uses no E registers: only ApolloOS always saves them.

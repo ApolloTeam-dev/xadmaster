@@ -203,6 +203,12 @@ static xadERROR opendestfile(struct xadArchiveInfoP *ai)
   DOSBase = xadMasterBase->xmb_DOSBase;
   flags = ai->xaip_ArchiveInfo.xai_Flags;
 
+  /* Without a question to ask there is no need to look first. When it fails,
+     the rest finds out why, or makes the directory. */
+  if((flags & XADAIF_OVERWRITE)
+  && (ai->xaip_OutFileHandle = Open(name, MODE_NEWFILE)))
+    return 0;
+
   while(!ret && doloop)
   {
     if(!(a = Lock(name, SHARED_LOCK)))

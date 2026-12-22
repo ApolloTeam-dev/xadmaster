@@ -35,7 +35,7 @@ GPL or LGPL is linked into `RAR`.
 
 | Time in seconds | old: `7z` 2.8, `RAR` 2.5 | 13 | 7zz 26.06 (68040 build) |
 |---|---|---|---|
-| 7z, 2033 files, 22 MB | 44.3 | 22.5 to 24.8 | 23.1 |
+| 7z, 2033 files, 17 MB | 44.3 | 22.5 to 24.8 | 23.1 |
 | RAR 3, LZ, 19 MB | 6.0 | 2.6 | 2.9 |
 | RAR 3, PPMd, 230 MB | 93.1 | 50.1 | 52.3 |
 

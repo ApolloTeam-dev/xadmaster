@@ -514,8 +514,7 @@ REG(a0, BPTR seglist), REG(a6, struct ExecBase *sysBase))
       xadMasterBase->xmb_RecogSize = minsize; /* obsolete, compatibility only */
       xadMasterBase->xmb_System.xsi_RecogSize = minsize;
 
-      MakeCRC16(xadMasterBase->xmb_CRCTable1, XADCRC16_ID1);
-      MakeCRC32(xadMasterBase->xmb_CRCTable2, XADCRC32_ID1);
+      MakeCRCTables(xadMasterBase);
 #ifdef DEBUGRESOURCE
       xadMasterBase->xmb_Resource = 0;
       InitSemaphore(&xadMasterBase->xmb_ResourceLock);

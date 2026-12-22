@@ -210,6 +210,7 @@ void xadFreeClients(struct xadMasterBaseP *xadMasterBase);
 
 void MakeCRC16(xadUINT16 *buf, xadUINT16 ID);
 void MakeCRC32(xadUINT32 *buf, xadUINT32 ID);
+void MakeCRCTables(struct xadMasterBaseP *xadMasterBase);
 
 extern const struct xadClient * const RealFirstClient;
 

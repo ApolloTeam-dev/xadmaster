@@ -23,6 +23,7 @@
 */
 
 #include "functions.h"
+#include "../amiga/source/clients/fastbits.h"
 
 /* NOTE: using (size--) as test in while condition produces a SAS-C bug */
 
@@ -36,7 +37,15 @@ const xadUINT8 *buffer */
   if(id == XADCRC16_ID1)
   {
     const xadUINT16 *tab;
+    xadUINT32 x;
+
     tab = xadMasterBase->xmb_CRCTable1;
+    for(; size >= 4; size -= 4, buffer += 4)
+    {
+      x = crc ^ xadGet32I(buffer);
+      crc = tab[3*256 + (x & 0xFF)] ^ tab[2*256 + ((x >> 8) & 0xFF)]
+      ^ tab[256 + ((x >> 16) & 0xFF)] ^ tab[x >> 24];
+    }
     while(s++ < size)
       crc = tab[(crc ^ *buffer++) & 0xFF] ^ (crc >> 8);
   }
@@ -61,7 +70,15 @@ const xadUINT8 *buffer */
   if(id == XADCRC32_ID1)
   {
     const xadUINT32 *tab;
+    xadUINT32 x;
+
     tab = xadMasterBase->xmb_CRCTable2;
+    for(; size >= 4; size -= 4, buffer += 4)
+    {
+      x = crc ^ xadGet32I(buffer);
+      crc = tab[3*256 + (x & 0xFF)] ^ tab[2*256 + ((x >> 8) & 0xFF)]
+      ^ tab[256 + ((x >> 16) & 0xFF)] ^ tab[x >> 24];
+    }
     while(s++ < size)
       crc = tab[(crc ^ *buffer++) & 0xFF] ^ (crc >> 8);
   }
@@ -111,6 +128,24 @@ void MakeCRC32(xadUINT32 *buf, xadUINT32 ID)
         k >>= 1;
     }
     buf[i] = k;
+  }
+}
+
+/* The first 256 entries are the usual table. Entry i of the next ones is the
+   CRC of byte i with one, two or three zero bytes behind it: four bytes then
+   take four look-ups that do not wait for each other. */
+void MakeCRCTables(struct xadMasterBaseP *xadMasterBase)
+{
+  xadUINT16 *t16 = xadMasterBase->xmb_CRCTable1;
+  xadUINT32 *t32 = xadMasterBase->xmb_CRCTable2;
+  xadUINT32 i;
+
+  MakeCRC16(t16, XADCRC16_ID1);
+  MakeCRC32(t32, XADCRC32_ID1);
+  for(i = 256; i < 4*256; ++i)
+  {
+    t16[i] = (t16[i-256] >> 8) ^ t16[t16[i-256] & 0xFF];
+    t32[i] = (t32[i-256] >> 8) ^ t32[t32[i-256] & 0xFF];
   }
 }
 
