@@ -186,7 +186,7 @@ FUNCHOOK(OutHookStream)
       for(i = 0; i < 5; ++i)
         sp->ti[i].ti_Tag = TAG_IGNORE;
 
-      ti = ti2 = ai->xaip_InArcInfo;
+      ti = ti2 = ai->xaip_OutArcInfo;
       while((ti2 = NextTagItem(&ti)))
       {
         switch(ti2->ti_Tag)
