@@ -1,0 +1,31 @@
+# Memory
+
+## Where the source comes from
+
+- Upstream: https://github.com/Hagbard-Celin/xadmaster_Amiga_68k, commit
+  7d30564 (14 December 2026, TestBuild 6). Its author takes no pull requests.
+- The history here is filtered (Willem, 22 December 2026): `testfiles/` and
+  `support/` are removed from every commit and tag. They held other people's
+  programs, archives and documents with unclear terms, and mail samples with
+  private names and addresses. All 18 commits keep author, dates and message,
+  and the other files are identical, but the commit ids differ from upstream.
+- So upstream fixes are taken over one by one (cherry-pick or patch), never
+  merged. Never push a ref from an unfiltered clone to this repository.
+
+## Decisions (plan of 22 December 2026)
+
+- Delivery as its own module in ApolloSoftware.
+- RAR: a new client on the current unRAR source. 7z: on the LZMA SDK.
+- ISO9660 is rewritten; the other 16 clients without source stay as the
+  freeware binaries.
+- LhA, LZX, Zip (with gzip), Tar and bzip2 are inside the library again, as in
+  12.1. Upstream had moved them to LIBS:xad.
+
+## Facts
+
+- The upstream `xadGetFilename` tested the character mask with `& 3` instead
+  of `& 7`.
+- libnix `stricmp`/`strnicmp` use a global UtilityBase that a library never
+  opens, and `sprintf` pulls in stdio. `apollo/runtime.c` has replacements.
+- The XPK developer headers are not in ApolloCrossDev. Without them the
+  library refuses XPK-packed data (`XAD_NO_XPK`).
