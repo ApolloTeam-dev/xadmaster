@@ -143,6 +143,12 @@ struct Args {
   ULONG    notree;
 };
 
+/* A line of output; a name has at most NAMEBUFSIZE bytes */
+static UBYTE LineBuffer[NAMEBUFSIZE+40];
+
+/* move.b d0,(a3)+ ; rts: RawDoFmt() keeps a3 between the characters */
+static const UWORD PutChar[] = {0x16C0, 0x4E75};
+
 /* The drawer of the last file, kept locked until the next drawer or the end */
 static BPTR  DrawerCache = 0;
 static UBYTE DrawerName[NAMEBUFSIZE];
@@ -889,8 +895,17 @@ REG(a1, struct xadProgressInfo *pi))
       ((struct xHookArgs *) (hook->h_Data))->lastprint = pi->xpi_CurrentSize;
     }
     break;
-  case XADPMODE_END: Printf("\r\033[KWrote %8ld bytes: %s\n",
-    pi->xpi_CurrentSize, name);
+  case XADPMODE_END:
+    {
+      /* one line for every file: Printf() would write it byte by byte */
+      ULONG arg[2];
+
+      arg[0] = pi->xpi_CurrentSize;
+      arg[1] = (ULONG) name;
+      RawDoFmt("\r\033[KWrote %8ld bytes: %s\n", arg, (void (*)()) PutChar,
+      LineBuffer);
+      FWrite(Output(), LineBuffer, strlen(LineBuffer), 1);
+    }
     break;
   case XADPMODE_ERROR:
     if(((struct xHookArgs *) (hook->h_Data))->extractmode)
