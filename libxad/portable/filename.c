@@ -30,6 +30,7 @@
 #include "cs_macroman_to_unicode.c"
 #include "cs_unicode_to_iso8859-1.c"
 #include "cs_windowscp1252_to_unicod.c"
+#include "compose.h"
 
 struct MyString {
   /* NOTE: The strings here are NOT zero ended! */
@@ -548,6 +549,20 @@ FUNCxadConvertName /* xadUINT32 charset, xadTAGPTR tags */
       }
     }
     obj = 0;
+
+    if(!err && (charset == CHARSET_HOST || charset == CHARSET_ISO_8859_1))
+    {
+      xadUINT32 j, c;
+
+      for(len = j = 0; len < mystr->ucsize; ++len)
+      {
+        if(j && (c = compose(mystr->ucstring[j-1], mystr->ucstring[len])))
+          mystr->ucstring[j-1] = c;
+        else
+          mystr->ucstring[j++] = mystr->ucstring[len];
+      }
+      mystr->ucsize = j;
+    }
 
     if(!err)
     {

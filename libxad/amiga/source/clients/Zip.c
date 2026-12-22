@@ -34,6 +34,7 @@
 #define NODEDEC_STRUCT
 #include "nodedec.h"
 #include "zipaes.h"
+#include "../../../portable/compose.h"
 
 #ifndef XADMASTERVERSION
   #define XADMASTERVERSION 13
@@ -176,27 +177,36 @@ XADRECOGDATA(Zip)
 
 /* A name in UTF-8, converted as in the 7z and RAR clients. s has a zero byte at
    the end. Returns 0 when it is plain ASCII or not UTF-8 at all: then the name
-   is handled as one without the UTF-8 flag. */
-static xadSTRPTR ZIPFromUTF8(xadUINT8 *s, struct xadMasterBase *xadMasterBase)
+   is handled as one without the UTF-8 flag. With "guess" nothing in the archive
+   says that it is UTF-8 (the Mac's own programs): then every character must be
+   one of Latin-1 too, or the name stays as it is. */
+static xadSTRPTR ZIPFromUTF8(xadUINT8 *s, xadUINT32 guess,
+struct xadMasterBase *xadMasterBase)
 {
   xadUINT8 *p, *t;
-  xadUINT32 n, high = 0;
+  xadUINT32 n, c, last = 0, high = 0;
 
   for(p = s; *p; ++p)
   {
     if(*p >= 0x80)
     {
-      if(*p >= 0xC2 && *p < 0xE0)      n = 1;
-      else if(*p >= 0xE0 && *p < 0xF0) n = 2;
-      else if(*p >= 0xF0 && *p < 0xF5) n = 3;
+      if(*p >= 0xC2 && *p < 0xE0)      { n = 1; c = *p & 0x1F; }
+      else if(*p >= 0xE0 && *p < 0xF0) { n = 2; c = *p & 0x0F; }
+      else if(*p >= 0xF0 && *p < 0xF5) { n = 3; c = *p & 0x07; }
       else
         return 0;
       for(high = 1; n; --n)
       {
         if((*(++p) & 0xC0) != 0x80)
           return 0;
+        c = (c << 6) | (*p & 0x3F);
       }
+      if(guess && (c < 0xA0 || c > 0xFF) && !(c = compose(last, c)))
+        return 0;
+      last = c;
     }
+    else
+      last = *p;
   }
   if(!high)
     return 0;
@@ -297,7 +307,7 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
 
             len -= j;
             if(u[0] == 1 && EndGetI32(u+1) == ZIPPI(fi)->NameCRC
-            && (name = ZIPFromUTF8(u+5, xadMasterBase)))
+            && (name = ZIPFromUTF8(u+5, 0, xadMasterBase)))
             {
               j = strlen((const char *) name);
               if(j > 1 && name[j-1] == '/' && (fi->xfi_Flags & XADFIF_DIRECTORY))
@@ -536,8 +546,8 @@ XADGETINFO(Zip)
               {
                 ZIPPI(fi2)->NameCRC = ~xadCalcCRC32(XADM XADCRC32_ID1, ~0, i,
                 (const xadUINT8 *) fi2->xfi_FileName);
-                if(EndGetI16(zl.Flags) & (1<<11))
-                  name = ZIPFromUTF8((xadUINT8 *) fi2->xfi_FileName, xadMasterBase);
+                name = ZIPFromUTF8((xadUINT8 *) fi2->xfi_FileName,
+                !(EndGetI16(zl.Flags) & (1<<11)), xadMasterBase);
               }
               if(name)
               {

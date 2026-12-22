@@ -25,6 +25,7 @@
    Rock Ridge, Joliet, ISO9660. */
 
 #include "xadClient.h"
+#include "../../../portable/compose.h"
 
 #ifndef XADMASTERVERSION
   #define XADMASTERVERSION      13
@@ -170,30 +171,8 @@ static xadUINT32 fromutf8(struct Text *t)
         /* the Mac writes an accent as a character of its own */
         if(c >= 0x300 && c < 0x370 && j)
         {
-          static const xadUINT8 comb[] = "AEIOUaeiouNnCcYyAOao";
-          static const xadUINT8 mark[5][21] = {
-            "\xC0\xC8\xCC\xD2\xD9\xE0\xE8\xEC\xF2\xF9",         /* grave */
-            "\xC1\xC9\xCD\xD3\xDA\xE1\xE9\xED\xF3\xFA\0\0\0\0\xDD\xFD",
-            "\xC2\xCA\xCE\xD4\xDB\xE2\xEA\xEE\xF4\xFB",         /* circumflex */
-            "\xC3\0\0\xD5\0\xE3\0\0\xF5\0\xD1\xF1",             /* tilde */
-            "\xC4\xCB\xCF\xD6\xDC\xE4\xEB\xEF\xF6\xFC\0\0\0\0\0\xFF"
-          };
-          xadUINT32 m = c == 0x308 ? 4 : c < 0x304 ? c - 0x300 : 5, p;
-
-          if(k)
-          {
-            for(p = 0; comb[p] && comb[p] != t->s[j-1]; ++p)
-              ;
-            if(comb[p])
-            {
-              if(m < 5 && mark[m][p])
-                t->s[j-1] = mark[m][p];
-              else if(c == 0x30A && (comb[p] == 'A' || comb[p] == 'a'))
-                t->s[j-1] = comb[p] == 'A' ? 0xC5 : 0xE5;
-              else if(c == 0x327 && (comb[p] == 'C' || comb[p] == 'c'))
-                t->s[j-1] = comb[p] == 'C' ? 0xC7 : 0xE7;
-            }
-          }
+          if(k && (n = compose(t->s[j-1], c)))
+            t->s[j-1] = n;
           --j;
           continue;
         }

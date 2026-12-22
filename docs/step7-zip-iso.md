@@ -6,8 +6,13 @@
   192 and 256 bits) with the authentication code checked; ZIP64 headers, with
   "not supported" for a file of 4 GB or more.
 - Zip: names in UTF-8, by flag bit 11 or Info-ZIP's field 0x7075 (only when its
-  CRC fits the normal name), converted as in the 7z and RAR clients. Names
-  without either are handled as in 12.1.
+  CRC fits the normal name), converted as in the 7z and RAR clients.
+- Zip: the Mac's own programs write UTF-8 without saying so. A name without the
+  flag counts as UTF-8 when it has bytes from 0x80 up, all of it is valid UTF-8
+  and every character is one of Latin-1. All other names are handled as in 12.1.
+- Accents that are characters of their own (`a` + U+0308, as the Mac writes
+  them) are joined to the letter, in `xadConvertName()` and so for zip, 7z, RAR
+  and all other clients that use it (`portable/compose.h`).
 - ISO9660: new module with source, in place of the one without: Rock Ridge with
   the Amiga field AS, Joliet, raw images with 2352 bytes per sector.
 - Two old writes past a buffer repaired, found by reading: `xadUnFile` with a
@@ -38,7 +43,8 @@ some rare decoders were not read.
 ## Still to be tested on a V4
 
 - The build with UTF-8 names: `names-flag.zip`, `names-7075.zip`,
-  `names-old.zip` (the last one also with 12.1), and the 37 archives again.
+  `names-old.zip` (the last one also with 12.1), `names-guess.zip`, the
+  `mac-names` archives made with zip, ditto and 7zz, and the 37 archives again.
 - The 112 damaged images as one run (two runs were cut short by crashes after
   78 and 105).
 - All of these with the guard library, which reports writes past allocations.
