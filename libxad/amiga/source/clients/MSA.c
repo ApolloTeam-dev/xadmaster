@@ -115,8 +115,10 @@ ASM(LONG) MSA_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
           o   = out;
           end = out + outlen;
           while (o < end) {
+            if (i >= in+trklen) ERROR(ILLEGALDATA);
             if ((code = *i++) != 0xE5) *o++ = code;
             else {
+              if (i+3 > in+trklen) ERROR(ILLEGALDATA);
               code = *i; run = EndGetM16(i+1); i += 3;
               if (o+run > end) ERROR(OUTPUT);
               while (run--) *o++ = code;

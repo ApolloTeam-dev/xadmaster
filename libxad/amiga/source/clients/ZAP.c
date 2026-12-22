@@ -181,6 +181,7 @@ ASM(LONG) ZAP_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
     ALLOC(UBYTE *, textin, tfsize);
     READ(textin, tfsize);
+    if (tfsize < 8 || EndGetM32(textin+tfsize-4) > 0x7FFFFFFE) ERROR(ILLEGALDATA);
     ti->xti_Size = EndGetM32(textin+tfsize-4);
     ALLOC(STRPTR, ti->xti_Text, ti->xti_Size+1);
     if ((err = ZAP_decrunch(textin, ti->xti_Text, tfsize))) goto exit_handler;

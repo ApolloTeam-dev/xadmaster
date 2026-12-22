@@ -117,7 +117,7 @@ static int DImp_explode(UBYTE *buf, UBYTE *table, ULONG inlen, ULONG outlen) {
   }
 
   while (1) {
-    if (litlen > (ULONG)(outp-buf)) return 0;
+    if (litlen > (ULONG)(outp-buf) || inp < buf || litlen > (ULONG)(inp-buf)) return 0;
     while (litlen--) *--outp = *--inp;
 
     /* main exit point - after the literal copy */
@@ -176,7 +176,9 @@ static int DImp_explode(UBYTE *buf, UBYTE *table, ULONG inlen, ULONG outlen) {
     while (x--) { y<<=1; GETBIT; if (bit) y++; }
     rep += y;
 
-    if (outp-matchlen < buf) return 0;
+    /* matchlen+1 bytes are copied */
+    if (matchlen >= (ULONG)(outp-buf)) return 0;
+    if (rep < outp || rep > buf+outlen) return 0;
     do { *--outp = *--rep; } while (matchlen--);
   }
 
@@ -243,7 +245,7 @@ ASM(LONG) SAVEDS DImp_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   di->xdi_DataPos = ai->xai_InPos + textplen;
 
   if (textulen) {
-    if (textplen > textulen || textplen < 5) ERROR(ILLEGALDATA);
+    if (textulen > 0x7FFFFFFE || textplen > textulen || textplen < 5) ERROR(ILLEGALDATA);
     ALLOCOBJ(struct xadTextInfo *, ti, XADOBJ_TEXTINFO, NULL);
     ALLOC(UBYTE *, text, (ti->xti_Size = textulen)+1);
     di->xdi_TextInfo = ti;
@@ -273,7 +275,9 @@ ASM(LONG) SAVEDS DImp_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   UBYTE *buf = NULL, *info = (UBYTE *) ai->xai_PrivateClient, *p;
   struct xadDiskInfo *di = ai->xai_CurDisk;
   ULONG cyl, x;
-  LONG err;
+  LONG err = XADERR_OK;
+
+  if (!info) return XADERR_ILLEGALDATA;
 
   ALLOC(UBYTE *, buf, DIMP_CYLSIZE);
   for (cyl = di->xdi_LowCyl; cyl <= ai->xai_HighCyl; cyl++) {
@@ -367,7 +371,7 @@ exit_handler:
 
   /* if we found a match, actually look at the archive */
   if (offset != 0) {
-    SKIP(offset - ai->xai_InPos);
+    if ((err = xadHookAccess(XADAC_INPUTSEEK, offset - ai->xai_InPos, NULL, ai))) return err;
     err = DImp_GetInfo(ai, xadMasterBase);
   }
   return err;

@@ -116,7 +116,8 @@ XADGETINFO(xMash)
         }
       case XMASH_ARCHIVE:
         if(!(err = xadHookAccess(XADM XADAC_READ, 36, dat, ai)) &&
-        !(err = xadHookAccess(XADM XADAC_INPUTSEEK, dat[1]-28, 0, ai)))
+        !(err = dat[1]-28 > ai->xai_InSize-ai->xai_InPos ? XADERR_ILLEGALDATA :
+        xadHookAccess(XADM XADAC_INPUTSEEK, dat[1]-28, 0, ai)))
         {
           if(dat[8] & (1<<25))
           { /* check for password flag in every entry */
@@ -169,11 +170,12 @@ XADUNARCHIVE(xMash)
       endcyl = ((h.start+h.num)>>1)-1;
 
       if(endcyl < lowcyl)
-        err = xadHookAccess(XADM XADAC_INPUTSEEK, size, 0, ai);
+        err = size > ai->xai_InSize-ai->xai_InPos ? XADERR_ILLEGALDATA :
+        xadHookAccess(XADM XADAC_INPUTSEEK, size, 0, ai);
       else
       {
-        xadUINT32 size;
-        if(!(err = xpkDecrunch(&a, &size, ai, xadMasterBase)))
+        xadUINT32 size, dsize;
+        if(!(err = xpkDecrunch(&a, &dsize, ai, xadMasterBase)))
         {
           skipbyte = 0;
 
@@ -183,7 +185,10 @@ XADUNARCHIVE(xMash)
             endcyl = ai->xai_HighCyl;
           size = (endcyl+1-lowcyl)*22*512;
 
-          err = xadHookAccess(XADM XADAC_WRITE, size, a+skipbyte, ai);
+          if((xadUINT32) skipbyte > dsize || size > dsize-skipbyte)
+            err = XADERR_ILLEGALDATA;
+          else
+            err = xadHookAccess(XADM XADAC_WRITE, size, a+skipbyte, ai);
           xadFreeObjectA(XADM a, 0);
           lowcyl = endcyl+1;
         }

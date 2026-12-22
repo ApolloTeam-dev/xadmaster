@@ -148,7 +148,10 @@ XADGETINFO(PackDev)
       {
         blksiz = h.pd_BlockNum;
         if(h.pd_xpkPacker)
-          err = PKDdecrBuf(&buf, &i, ai, xadMasterBase, h.pd_Header[3] == 0x11);
+        {
+          if(!(err = PKDdecrBuf(&buf, &i, ai, xadMasterBase, h.pd_Header[3] == 0x11)) && i < (blksiz>>3))
+            err = XADERR_ILLEGALDATA;
+        }
         else
         {
           if(!(buf = (xadSTRPTR) xadAllocVec(XADM (i = blksiz>>3)+4, XADMEMF_ANY|XADMEMF_CLEAR)))
@@ -290,8 +293,13 @@ XADUNARCHIVE(PackDev)
           if(!(err = PKDdecrBuf(&buf, &size, ai, xadMasterBase,
           (((xadUINT32) di->xdi_PrivateInfo) & PKD_OLDMODE))))
           {
-            xadCopyMem(XADM buf+pos, temp+j+ressize, secsize-ressize);
-            pos += secsize-ressize;
+            if((xadUINT32) (pos+secsize-ressize) > size)
+              err = XADERR_ILLEGALDATA;
+            else
+            {
+              xadCopyMem(XADM buf+pos, temp+j+ressize, secsize-ressize);
+              pos += secsize-ressize;
+            }
           }
         }
       }

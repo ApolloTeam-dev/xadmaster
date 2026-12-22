@@ -223,6 +223,8 @@ xadSignSize getskipsize(xadSignSize data, const struct xadArchiveInfoP *ai)
     if(si->xsi_Position < silo->xsi_Position)
       silo = si;
   }
+  if(!silo)
+    return data;
   if(data < 0) /* skip when entries are at buffer start or in buffer */
   {
     for(;;)

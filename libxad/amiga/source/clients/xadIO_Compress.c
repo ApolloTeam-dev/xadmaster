@@ -122,7 +122,8 @@ static xadINT32 xadIO_Compress(struct xadInOut *io, xadUINT8 bitinfo)
   struct UCompData *cd;
   struct xadMasterBase *xadMasterBase = io->xio_xadMasterBase;
 
-  if((bitinfo & UCOMPBIT_MASK) < UCOMPINIT_BITS)
+  if((bitinfo & UCOMPBIT_MASK) < UCOMPINIT_BITS
+  || (bitinfo & UCOMPBIT_MASK) > UCOMPBITS)
     return XADERR_ILLEGALDATA;
 
   if((cd = (struct UCompData *) xadAllocVec(XADM sizeof(struct UCompData),
@@ -175,7 +176,7 @@ static xadINT32 xadIO_Compress(struct xadInOut *io, xadUINT8 bitinfo)
             /* Special case for KwKwK string. */
             if(code >= cd->free_ent)
             {
-              if(code > cd->free_ent)
+              if(code > cd->free_ent || code >= cd->maxmaxcode)
               {
                 io->xio_Error =  XADERR_ILLEGALDATA;
                 break;

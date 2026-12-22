@@ -54,14 +54,14 @@ struct CrunchDisk {
 static const xadSTRPTR crunchdisktypes[3] = {"stored", "powerpacked", "XPK"};
 
 #define PPgetbits(n, res) {xadUINT32 i = n, r = 0; while(i--){  \
-        if(shift_in & (1<<8)) shift_in = (1<<16) + *(--src);    \
+        if(shift_in & (1<<8)) shift_in = (1<<16) + (src > srcstart ? *(--src) : 0); \
         r = (r<<1) | (shift_in & 1); shift_in >>= 1;}res = r;}
-#define PPskipbits(n) {xadUINT32 i = n; while(i--){if(shift_in & (1<<8)) shift_in = (1<<16) + *(--src); shift_in >>= 1;}}
+#define PPskipbits(n) {xadUINT32 i = n; while(i--){if(shift_in & (1<<8)) shift_in = (1<<16) + (src > srcstart ? *(--src) : 0); shift_in >>= 1;}}
 
 static void PPdepack(xadUINT8 *src, xadUINT8 *depacked, xadUINT32 plen, xadUINT32 unplen, xadUINT8 *offset_sizes)
 {
   xadUINT32 shift_in = (1<<8), bytes, offset;
-  xadUINT8 *dest;
+  xadUINT8 *dest, *srcstart = src;
   xadINT32 n_bits, idx, to_add;
 
   src += plen - 4;
@@ -106,6 +106,8 @@ static void PPdepack(xadUINT8 *src, xadUINT8 *depacked, xadUINT32 plen, xadUINT3
       PPgetbits(n_bits, offset);
 
     ++offset;
+    if(offset > (xadUINT32) (depacked+unplen-dest))
+      return;
     while(bytes--)
     {
       if(--dest < depacked)
@@ -137,6 +139,11 @@ XADGETINFO(CrunchDisk)
 
   if((err = xadHookAccess(XADM XADAC_READ, sizeof(struct CrunchDisk), cd, ai)))
     return err;
+
+  if(cd->Packertype > 2 || !cd->BlockSize || cd->BlockSize > 65536
+  || !cd->BlocksPerTrack || cd->BlocksPerTrack > 65535 || !cd->Heads || cd->Heads > 32767
+  || cd->BlocksPerTrack*cd->Heads > 0x7FFFFFFF/cd->BlockSize)
+    return XADERR_ILLEGALDATA;
 
   xdi->xdi_EntryNumber = 1;
   xdi->xdi_EntryInfo = crunchdisktypes[cd->Packertype];
@@ -246,7 +253,9 @@ XADUNARCHIVE(CrunchDisk)
               err = XADERR_NOMEMORY;
             break;
           case 1:
-            if((s = (xadSTRPTR) xadAllocVec(XADM dat.s, XADMEMF_PUBLIC)))
+            if(dat.s < 4)
+              err = XADERR_ILLEGALDATA;
+            else if((s = (xadSTRPTR) xadAllocVec(XADM dat.s, XADMEMF_PUBLIC)))
             {
               if(!(err = xadHookAccess(XADM XADAC_READ, dat.s, s, ai)))
               {
