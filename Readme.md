@@ -15,8 +15,8 @@ This gives, in `apollo/build/`:
 | Drawer | Contents |
 |---|---|
 | `xadmaster.library` | the library, with Zip, gzip, LhA, LZX, Tar and bzip2 inside |
-| `xad/` | 28 clients for LIBS:xad. HA, MS-TNEF, TR-DOS, ar and bzip are GPL and stay separate files |
-| `C/` | xadUnFile, xadUnDisk, xadUnTar, xadList, xadLibInfo |
+| `xad/` | 30 clients for LIBS:xad, RAR and 7z among them. HA, MS-TNEF, TR-DOS, ar and bzip are GPL and stay separate files |
+| `C/` | xadUnFile, xadUnFileM (archives in several parts), xadUnDisk, xadUnTar, xadList, xadLibInfo |
 
 ### With XPK
 
@@ -31,6 +31,15 @@ Use another `OUT` than for a build without XPK: a change of flags does not
 rebuild files by itself. On the V4 such a build also needs
 `xpkmaster.library` in LIBS:, which ApolloOS R10 does not ship. Without the
 headers everything else works, and XPK-packed data gives an error.
+
+### Licences of RAR and 7z
+
+`RAR` is made from the UnRAR source of Alexander Roshal, in
+`libxad/amiga/source/unrar`, with its own licence in `license.txt` there. It
+may be used to handle RAR archives without limitations free of charge, but not
+to develop a RAR (WinRAR) compatible archiver or to re-create the RAR
+compression algorithm, which is proprietary. Nothing under LGPL or GPL is
+linked into it. `7z` uses the LZMA SDK of Igor Pavlov, which is public domain.
 
 ### Test archives
 
