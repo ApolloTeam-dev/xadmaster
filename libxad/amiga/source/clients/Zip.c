@@ -643,7 +643,12 @@ struct ZipData {
   xadUINT8   inbuf[ZIPWSIZE];
 };
 
-static xadINT32 Zipgetbyte(struct ZipData *zd)
+/* The rare cases (buffer empty, encrypted, error) stay out of line. With them
+   inside, every input byte paid for saving and restoring eight registers. */
+#if defined(__GNUC__)
+static xadINT32 Zipgetbyteslow(struct ZipData *zd) __attribute__((noinline));
+#endif
+static xadINT32 Zipgetbyteslow(struct ZipData *zd)
 {
   xadINT32 res = -1;
 
@@ -685,6 +690,13 @@ static xadINT32 Zipgetbyte(struct ZipData *zd)
   }
 
   return res;
+}
+
+INLINE xadINT32 Zipgetbyte(struct ZipData *zd)
+{
+  if(zd->inpos != zd->inend && !zd->errcode && !(zd->Flags & (1<<0)))
+    return *(zd->inpos++);
+  return Zipgetbyteslow(zd);
 }
 
 static void Zipflush(struct ZipData *zd, xadUINT32 size)
