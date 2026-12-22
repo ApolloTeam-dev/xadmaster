@@ -617,6 +617,15 @@ XADGETINFO(Zip)
 #define ZIPBMAX         16      /* maximum bit length of any code (16 for explode) */
 #define ZIPN_MAX        288     /* maximum number of codes in any set */
 
+struct Ziphuft {          /* 8 bytes; inflate reads the first 4 at once */
+  xadUINT16 n;            /* literal, length base, or distance base */
+  xadUINT8 e;             /* number of extra bits or operation */
+  xadUINT8 b;             /* number of bits in this code or subcode */
+  struct Ziphuft *t;      /* pointer to next level of table */
+};
+
+#define ZIPPOOLSIZE     1920    /* entries: enough for the tables of a good deflate block */
+
 struct ZipData {
   struct xadMasterBase *xadMasterBase;
   struct xadArchiveInfo *ai;
@@ -642,9 +651,14 @@ struct ZipData {
   struct Ziphuft *u[ZIPBMAX];  /* table stack */
   xadUINT32  v[ZIPN_MAX];      /* values in order of bit length */
   xadUINT32  x[ZIPBMAX+1];     /* bit offsets, then code stack */
+  xadUINT32  poolused;         /* entries */
+  xadUINT32  pooltables;       /* tables in use */
 
-  xadUINT8   Stack[8192];      /* reduce uses only 256 byte of this! */
   xadUINT8   Slide[ZIPWSIZE];  /* explode(), inflate(), unreduce() */
+  xadUINT8   Stack[8192];      /* reduce uses only 256 byte of this! */
+
+  /* the rest is not cleared */
+  struct Ziphuft Pool[ZIPPOOLSIZE]; /* tables, without a memory allocation for each */
   xadUINT8   inbuf[ZIPWSIZE];
 };
 
@@ -715,15 +729,6 @@ static void Zipflush(struct ZipData *zd, xadUINT32 size)
 
 /**************************************************************************************************/
 
-struct Ziphuft {
-  xadUINT8 e;             /* number of extra bits or operation */
-  xadUINT8 b;             /* number of bits in this code or subcode */
-  union {
-    xadUINT16 n;          /* literal, length base, or distance base */
-    struct Ziphuft *t;    /* pointer to next level of table */
-  } v;
-};
-
 /* Tables for deflate from PKZIP's appnote.txt. */
 static const xadUINT8 Zipborder[] = /* Order of the bit length code lengths */
 { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
@@ -757,6 +762,17 @@ static const xadUINT32 DMS_mask_bits[25];
     if(++zd->eofcnt>8&&!zd->errcode)zd->errcode=XADERR_INPUT;c=0;}\
     b|=((xadUINT32)c)<<k;k+=8;}}
 #define ZIPDUMPBITS(n) {b>>=(n);k-=(n);}
+/* The first four bytes of a table entry (n, e, b) as one value, and dropping
+   its b bits. On the 68k a shift uses only the lowest six bits of the count,
+   and k stays below 32: neither needs b on its own. */
+#if defined(__mc68080__) || defined(XAD_APOLLO)
+#define ZIPENTRY(t) (*(const xadUINT32 *) (t))
+#define ZIPDUMPENTRY(b,k,x) __asm__("lsr.l %2,%0\n\tsub.b %2,%1" : "+d" (b), "+d" (k) : "d" (x) : "cc");
+#else
+#define ZIPENTRY(t) (((xadUINT32) (t)->n << 16) | ((t)->e << 8) | (t)->b)
+#define ZIPDUMPENTRY(b,k,x) {(b)>>=(x)&0xFF;(k)-=(x)&0xFF;}
+#endif
+
 /* Fills the buffer up to at least 24 bits from p. The bits above k are the
    next ones already; reading them again does not change them. */
 #define ZIPREFILL {b|=xadGet32I(p)<<k;p+=(31-k)>>3;k|=24;}
@@ -770,8 +786,14 @@ static xadINT32 Ziphuft_free(struct ZipData *zd, struct Ziphuft *t)
   p = t;
   while (p != (struct Ziphuft *)NULL)
   {
-    q = (--p)->v.t;
-    xadFreeObjectA(XADM p, 0);
+    q = (--p)->t;
+    if(p >= zd->Pool && p < zd->Pool + ZIPPOOLSIZE)
+    {
+      if(!--zd->pooltables)
+        zd->poolused = 0;
+    }
+    else
+      xadFreeObjectA(XADM p, 0);
     p = q;
   }
   return 0;
@@ -895,7 +917,13 @@ struct Ziphuft **t, xadINT32 *m)
         l[h] = j;               /* set table size in stack */
 
         /* allocate and link in new table */
-        if (!(q = (struct Ziphuft *) xadAllocVec(XADM (z + 1)
+        if (z + 1 <= ZIPPOOLSIZE - zd->poolused)
+        {
+          q = zd->Pool + zd->poolused;
+          zd->poolused += z + 1;
+          ++zd->pooltables;
+        }
+        else if (!(q = (struct Ziphuft *) xadAllocVec(XADM (z + 1)
         *sizeof(struct Ziphuft), XADMEMF_PUBLIC)))
         {
           if(h)
@@ -904,7 +932,7 @@ struct Ziphuft **t, xadINT32 *m)
           return 3;             /* not enough memory */
         }
         *t = q + 1;             /* link to list for Ziphuft_free() */
-        *(t = &(q->v.t)) = (struct Ziphuft *)NULL;
+        *(t = &(q->t)) = (struct Ziphuft *)NULL;
         zd->u[h] = ++q;             /* table starts after link */
 
         /* connect to last table, if there is one */
@@ -913,7 +941,7 @@ struct Ziphuft **t, xadINT32 *m)
           zd->x[h] = i;             /* save pattern for backing up */
           r.b = (xadUINT8)l[h-1];    /* bits to dump before this table */
           r.e = (xadUINT8)(16 + j);  /* bits in this table */
-          r.v.t = q;            /* pointer to this table */
+          r.t = q;            /* pointer to this table */
           j = (i & ((1 << w) - 1)) >> (w - l[h-1]);
           zd->u[h-1][j] = r;        /* connect to last table */
         }
@@ -926,12 +954,12 @@ struct Ziphuft **t, xadINT32 *m)
       else if (*p < s)
       {
         r.e = (xadUINT8)(*p < 256 ? 16 : 15);    /* 256 is end-of-block code */
-        r.v.n = *p++;           /* simple code is just the value */
+        r.n = *p++;           /* simple code is just the value */
       }
       else
       {
         r.e = (xadUINT8)e[*p - s];   /* non-simple--look up in lists */
-        r.v.n = d[*p++ - s];
+        r.n = d[*p++ - s];
       }
 
       /* fill code-like entries with r */
@@ -963,7 +991,7 @@ struct Ziphuft **t, xadINT32 *m)
 XADINNERLOOP xadINT32 Zipinflate_fast(struct ZipData *zd, struct Ziphuft *tl,
 struct Ziphuft *td, xadUINT32 ml, xadUINT32 md)
 {
-  xadUINT32 b = zd->bb, k = zd->bk, e, n, d;
+  xadUINT32 b = zd->bb, k = zd->bk, e, n, d, x;
   const xadUINT8 *p = zd->inpos, *pend = zd->inend - 16;
   xadUINT8 *q = zd->Slide + zd->wp, *qend = zd->Slide + ZIPWSIZE - 32 - 258;
   const xadUINT8 *s;
@@ -979,18 +1007,21 @@ struct Ziphuft *td, xadUINT32 ml, xadUINT32 md)
       ZIPREFILL
     }
     t = tl + (b & ml);
-    if((e = t->e) > 16) /* the tables can be up to three deep */
-      do
-      {
-        if(e == 99)
-          return 1;
-        ZIPDUMPBITS(t->b)
-        t = t->v.t + (b & Zipmask[e-16]);
-      } while((e = t->e) > 16);
-    ZIPDUMPBITS(t->b)
+    x = ZIPENTRY(t);
+    ZIPDUMPENTRY(b, k, x)
+    e = (xadUINT8) (x >> 8);
+    while(e > 16) /* the tables can be up to three deep */
+    {
+      if(e == 99)
+        return 1;
+      t = t->t + (b & Zipmask[e-16]);
+      x = ZIPENTRY(t);
+      ZIPDUMPENTRY(b, k, x)
+      e = (xadUINT8) (x >> 8);
+    }
     if(e == 16)
     {
-      *q++ = t->v.n;
+      *q++ = x >> 16;
       continue;
     }
     if(e == 15)
@@ -1003,23 +1034,26 @@ struct Ziphuft *td, xadUINT32 ml, xadUINT32 md)
        were checked at the last refill, and are checked again below. */
     if(k < 5)
       ZIPREFILL
-    n = t->v.n + (b & Zipmask[e]);
+    n = (x >> 16) + (b & Zipmask[e]);
     ZIPDUMPBITS(e)
     if(k < 15)
       ZIPREFILL
     t = td + (b & md);
-    if((e = t->e) > 16) /* the tables can be up to three deep */
-      do
-      {
-        if(e == 99)
-          return 1;
-        ZIPDUMPBITS(t->b)
-        t = t->v.t + (b & Zipmask[e-16]);
-      } while((e = t->e) > 16);
-    ZIPDUMPBITS(t->b)
+    x = ZIPENTRY(t);
+    ZIPDUMPENTRY(b, k, x)
+    e = (xadUINT8) (x >> 8);
+    while(e > 16)
+    {
+      if(e == 99)
+        return 1;
+      t = t->t + (b & Zipmask[e-16]);
+      x = ZIPENTRY(t);
+      ZIPDUMPENTRY(b, k, x)
+      e = (xadUINT8) (x >> 8);
+    }
     if(k < e)
       ZIPREFILL
-    d = t->v.n + (b & Zipmask[e]);
+    d = (x >> 16) + (b & Zipmask[e]);
     ZIPDUMPBITS(e)
 
     s = q - d;
@@ -1094,11 +1128,11 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
         ZIPDUMPBITS(t->b)
         e -= 16;
         ZIPNEEDBITS(e)
-      } while ((e = (t = t->v.t + ((xadUINT32)b & Zipmask[e]))->e) > 16);
+      } while ((e = (t = t->t + ((xadUINT32)b & Zipmask[e]))->e) > 16);
     ZIPDUMPBITS(t->b)
     if (e == 16)                /* then it's a literal */
     {
-      zd->Slide[w++] = (xadUINT8)t->v.n;
+      zd->Slide[w++] = (xadUINT8)t->n;
       if(w == ZIPWSIZE)
       {
         Zipflush(zd, w);
@@ -1113,7 +1147,7 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
 
       /* get length of block to copy */
       ZIPNEEDBITS(e)
-      n = t->v.n + ((xadUINT32)b & Zipmask[e]);
+      n = t->n + ((xadUINT32)b & Zipmask[e]);
       ZIPDUMPBITS(e);
 
       /* decode distance of block to copy */
@@ -1125,10 +1159,10 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while ((e = (t = t->v.t + ((xadUINT32)b & Zipmask[e]))->e) > 16);
+        } while ((e = (t = t->t + ((xadUINT32)b & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
       ZIPNEEDBITS(e)
-      d = w - t->v.n - ((xadUINT32)b & Zipmask[e]);
+      d = w - t->n - ((xadUINT32)b & Zipmask[e]);
       ZIPDUMPBITS(e)
 
       /* do the copy */
@@ -1313,7 +1347,7 @@ static xadINT32 Zipinflate_dynamic(struct ZipData *zd)
     ZIPNEEDBITS((xadUINT32)bl)
     j = (td = tl + ((xadUINT32)b & m))->b;
     ZIPDUMPBITS(j)
-    j = td->v.n;
+    j = td->n;
     if (j < 16)                 /* length of code in bits (0..15) */
       ll[i++] = l = j;          /* save last length in l */
     else if (j == 16)           /* repeat last length 3 to 6 times */
@@ -1754,9 +1788,9 @@ static void Zipexplode_lit8(struct ZipData *zd, struct Ziphuft *tb, struct Ziphu
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      zd->Slide[w++] = (xadUINT8)t->v.n;
+      zd->Slide[w++] = (xadUINT8)t->n;
       if(w == ZIPWSIZE)
       {
         Zipflush(zd, w);
@@ -1777,9 +1811,9 @@ static void Zipexplode_lit8(struct ZipData *zd, struct Ziphuft *tb, struct Ziphu
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      d = w - d - t->v.n;       /* construct offset */
+      d = w - d - t->n;       /* construct offset */
       ZIPNEEDBITS((xadUINT32)bl)    /* get coded length */
       if((e = (t = tl + ((~(xadUINT32)b) & ml))->e) > 16)
         do {
@@ -1788,9 +1822,9 @@ static void Zipexplode_lit8(struct ZipData *zd, struct Ziphuft *tb, struct Ziphu
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      n = t->v.n;
+      n = t->n;
       if(e)                    /* get length extra bits */
       {
         ZIPNEEDBITS(8)
@@ -1859,9 +1893,9 @@ struct Ziphuft *tl, struct Ziphuft *td, xadINT32 bb, xadINT32 bl, xadINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      zd->Slide[w++] = (xadUINT8)t->v.n;
+      zd->Slide[w++] = (xadUINT8)t->n;
       if(w == ZIPWSIZE)
       {
         Zipflush(zd, w);
@@ -1882,9 +1916,9 @@ struct Ziphuft *tl, struct Ziphuft *td, xadINT32 bb, xadINT32 bl, xadINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      d = w - d - t->v.n;       /* construct offset */
+      d = w - d - t->n;       /* construct offset */
       ZIPNEEDBITS((xadUINT32)bl)    /* get coded length */
       if((e = (t = tl + ((~(xadUINT32)b) & ml))->e) > 16)
         do {
@@ -1893,9 +1927,9 @@ struct Ziphuft *tl, struct Ziphuft *td, xadINT32 bb, xadINT32 bl, xadINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      n = t->v.n;
+      n = t->n;
       if(e)                    /* get length extra bits */
       {
         ZIPNEEDBITS(8)
@@ -1978,9 +2012,9 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      d = w - d - t->v.n;       /* construct offset */
+      d = w - d - t->n;       /* construct offset */
       ZIPNEEDBITS((xadUINT32)bl)    /* get coded length */
       if((e = (t = tl + ((~(xadUINT32)b) & ml))->e) > 16)
         do {
@@ -1989,9 +2023,9 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      n = t->v.n;
+      n = t->n;
       if(e)                    /* get length extra bits */
       {
         ZIPNEEDBITS(8)
@@ -2074,9 +2108,9 @@ struct Ziphuft *td, xadUINT32 bl, xadUINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      d = w - d - t->v.n;       /* construct offset */
+      d = w - d - t->n;       /* construct offset */
       ZIPNEEDBITS((xadUINT32)bl)    /* get coded length */
       if((e = (t = tl + ((~(xadUINT32)b) & ml))->e) > 16)
         do {
@@ -2085,9 +2119,9 @@ struct Ziphuft *td, xadUINT32 bl, xadUINT32 bd)
           ZIPDUMPBITS(t->b)
           e -= 16;
           ZIPNEEDBITS(e)
-        } while((e = (t = t->v.t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
+        } while((e = (t = t->t + ((~(xadUINT32)b) & Zipmask[e]))->e) > 16);
       ZIPDUMPBITS(t->b)
-      n = t->v.n;
+      n = t->n;
       if(e)                    /* get length extra bits */
       {
         ZIPNEEDBITS(8)
@@ -2462,8 +2496,9 @@ XADUNARCHIVE(Zip)
     struct ZipData *zd;
 
     if((zd = (struct ZipData *) xadAllocVec(XADM
-    sizeof(struct ZipData), XADMEMF_PUBLIC|XADMEMF_CLEAR)))
+    sizeof(struct ZipData), XADMEMF_PUBLIC)))
     {
+      memset(zd, 0, (xadUINT8 *) zd->Pool - (xadUINT8 *) zd);
       zd->CRC = crc;
       zd->Password = ai->xai_Password;
       zd->insize = zd->csize = fi->xfi_CrunchSize;
