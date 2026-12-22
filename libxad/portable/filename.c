@@ -552,7 +552,10 @@ FUNCxadConvertName /* xadUINT32 charset, xadTAGPTR tags */
     if(!err)
     {
       mystr->string = (xadSTRPTR) (mystr->ucstring+mystr->ucsize);
-      if(!(err = makenormalstring(mystr, charset)))
+      if(!(err = makenormalstring(mystr, charset)) &&
+      (mystr->ucsize >= 0xFFFF || mystr->size >= 0xFFFF))
+        err = XADERR_SHORTBUFFER; /* the sizes are stored in 16 bits */
+      if(!err)
       {
         len = (mystr->ucsize?(mystr->ucsize+1)*sizeof(xadUINT16):0);
         if(charset >= CHARSET_UNICODE_UCS2_HOST && charset <= CHARSET_UNICODE_UCS2_LITTLEENDIAN)
@@ -605,8 +608,8 @@ FUNCxadConvertName /* xadUINT32 charset, xadTAGPTR tags */
         else
           err = XADERR_NOMEMORY;
       }
-      xadFreeObjectA(XADM mystr, 0);
     }
+    xadFreeObjectA(XADM mystr, 0);
   }
   else
     err = XADERR_NOMEMORY;

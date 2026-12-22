@@ -88,7 +88,7 @@ static xadSTRPTR MACname(struct xadMasterBase *xadMasterBase, struct xadFileInfo
   XAD_XADSTRING, dir ? dir->xfi_FileName : 0,
   XAD_CHARACTERSET, CHARSET_MACOS,
   XAD_STRINGSIZE, size,
-  XAD_CSTRING, file,
+  XAD_CSTRING, size ? file : (xadSTRPTR) "",
   XAD_CHARACTERSET, CHARSET_ISO_8859_1,          /* the .rsrc ending */
   XAD_ADDPATHSEPERATOR, XADFALSE,
   rsrc ? XAD_CSTRING : TAG_IGNORE, ".rsrc",
@@ -402,6 +402,8 @@ static xadINT32 DD_8(struct xadInOut *io, xadUINT32 blocksize)
     }
     xadFreeObjectA(XADM dat, 0);
   }
+  else
+    return XADERR_NOMEMORY;
   return io->xio_Error;
 }
 
@@ -609,6 +611,8 @@ DebugClient(ai, "%s\n\n", header+DDAR_FNAME);
                     &fi->xfi_Date, TAG_DONE);
 
                     err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, pos+rcsize+dcsize+offs, TAG_DONE);
+                    if(!err && ai->xai_InPos < pos) /* went backwards */
+                      err = XADERR_ILLEGALDATA;
                   }
                   else
                   {
@@ -651,6 +655,8 @@ DebugClient(ai, "%s\n\n", header+DDAR_FNAME);
                     &fi->xfi_Date, TAG_DONE);
 
                     err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, pos+rcsize+dcsize+offs, TAG_DONE);
+                    if(!err && ai->xai_InPos < pos) /* went backwards */
+                      err = XADERR_ILLEGALDATA;
                   }
                   else
                   {
@@ -721,7 +727,7 @@ DebugClient(ai, "DATACRC2 = $%04lx\n", EndGetM16(header+DDARC_DATACRC2));
 DebugClient(ai, "RSRCCRC2 = $%04lx\n", EndGetM16(header+DDARC_RSRCCRC2));
 #endif
 
-      nsize = strlen(name);
+      nsize = name ? strlen(name) : 0;
       csize = SITmakecomment(header + DDARC_FTYPE, EndGetM16(header+DDARC_FNDRFLAGS), 0, 0, 0);
 
       if(dsize || !rsize)
@@ -800,6 +806,8 @@ DebugClient(ai, "RSRCCRC2 = $%04lx\n", EndGetM16(header+DDARC_RSRCCRC2));
         else
           err = XADERR_NOMEMORY;
       }
+      if(name && name != ai->xai_InName)
+        xadFreeObjectA(XADM name, 0);
     }
     else
       err = XADERR_ILLEGALDATA;
@@ -991,6 +999,8 @@ DebugClient(ai, "%s\n\n", header+DDA2_FNAME);
                           &fi->xfi_Date, TAG_DONE);
 
                           err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, pos+rcsize+dcsize, TAG_DONE);
+                          if(!err && ai->xai_InPos < pos) /* went backwards */
+                            err = XADERR_ILLEGALDATA;
                         }
                         else
                         {
@@ -1034,6 +1044,8 @@ DebugClient(ai, "%s\n\n", header+DDA2_FNAME);
                           &fi->xfi_Date, TAG_DONE);
 
                           err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, pos+rcsize+dcsize, TAG_DONE);
+                          if(!err && ai->xai_InPos < pos) /* went backwards */
+                            err = XADERR_ILLEGALDATA;
                         }
                         else
                         {
