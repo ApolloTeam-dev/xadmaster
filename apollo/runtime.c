@@ -42,28 +42,86 @@ int stricmp(const char *a, const char *b)
   return strnicmp(a, b, ~(size_t)0);
 }
 
-/* Only what the Zip client asks for ("QL_TASK:0406%08lx"): plain text and
-   %08lx, always eight hex digits. */
+/* The conversions the clients use: %ld %lu %lx %lc %s, with -, 0, a width and,
+   for %s, a precision. No stdio behind it. */
 int sprintf(char *dest, const char *fmt, ...)
 {
-  static const char spec[] = "%08lx";
   __builtin_va_list ap;
   char *d = dest;
 
   __builtin_va_start(ap, fmt);
   while(*fmt)
   {
-    if(!strnicmp(fmt, spec, sizeof(spec)-1))
-    {
-      ULONG v = __builtin_va_arg(ap, ULONG);
-      int shift;
+    char buf[12], pad = ' ';
+    const char *s = buf;
+    int width = 0, prec = -1, len = 0, neg = 0, left = 0;
 
-      for(shift = 28; shift >= 0; shift -= 4)
-        *d++ = "0123456789abcdef"[(v >> shift) & 15];
-      fmt += sizeof(spec)-1;
-    }
-    else
+    if(*fmt != '%')
+    {
       *d++ = *fmt++;
+      continue;
+    }
+    if(*++fmt == '-')
+    {
+      left = 1;
+      ++fmt;
+    }
+    if(*fmt == '0')
+      pad = *fmt++;
+    while(*fmt >= '0' && *fmt <= '9')
+      width = width * 10 + *fmt++ - '0';
+    if(*fmt == '.')
+      for(prec = 0, ++fmt; *fmt >= '0' && *fmt <= '9'; )
+        prec = prec * 10 + *fmt++ - '0';
+    if(*fmt == 'l') /* int and long are the same size here */
+      ++fmt;
+    if(!*fmt)
+      break;
+    switch(*fmt)
+    {
+    case 's':
+      s = __builtin_va_arg(ap, const char *);
+      while((prec < 0 || len < prec) && s[len])
+        ++len;
+      break;
+    case 'd': case 'u': case 'x':
+      {
+        ULONG v = __builtin_va_arg(ap, ULONG);
+        ULONG base = *fmt == 'x' ? 16 : 10;
+        char *e = buf + sizeof(buf);
+
+        if(*fmt == 'd' && (LONG)v < 0)
+        {
+          neg = 1;
+          v = -v;
+        }
+        do
+          *--e = "0123456789abcdef"[v % base];
+        while((v /= base));
+        s = e;
+        len = buf + sizeof(buf) - e;
+      }
+      break;
+    case 'c':
+      buf[0] = __builtin_va_arg(ap, ULONG);
+      len = 1;
+      break;
+    default: /* %% and anything unknown */
+      buf[0] = *fmt;
+      len = 1;
+    }
+    ++fmt;
+    width -= len + neg;
+    if(neg && pad == '0')
+      *d++ = '-';
+    while(!left && width-- > 0)
+      *d++ = pad;
+    if(neg && pad != '0')
+      *d++ = '-';
+    while(len--)
+      *d++ = *s++;
+    while(left && width-- > 0)
+      *d++ = ' ';
   }
   __builtin_va_end(ap);
   *d = 0;
