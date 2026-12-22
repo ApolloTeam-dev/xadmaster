@@ -386,7 +386,9 @@ void Session::Add(std::vector<std::wstring> &Refs)
   Tags[1].ti_Tag=XAD_GETPROTFILEINFO;
   Tags[1].ti_Data=(ULONG)fi;
   Tags[2].ti_Tag=TAG_DONE;
-  if (hd.HSType!=HSYS_UNKNOWN)
+  // A mode without any right for the owner is no mode, and only makes
+  // a file that nobody can read.
+  if (hd.HSType==HSYS_WINDOWS || hd.HSType==HSYS_UNIX && (hd.FileAttr & 0700)!=0)
     xadConvertProtectionA(Tags);
 
   /* RAR 5 stores UTC, the older ones local time. */
@@ -441,7 +443,7 @@ void Session::ReadList()
       if (Arc.ReadHeader()==0)
       {
         // At the end this is fine: old archives have no end block.
-        if (!Arc.FailedHeaderDecryption && Arc.CurBlockPos<Arc.FileLength())
+        if (!Arc.FailedHeaderDecryption && Arc.CurBlockPos!=Arc.FileLength())
           Fail(XADERR_ILLEGALDATA);
         break;
       }
