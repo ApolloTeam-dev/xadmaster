@@ -574,12 +574,17 @@ xadBOOL xadAddClients(struct xadMasterBaseP *xadMasterBase,
       for (xc2 = xadMasterBase->xmb_FirstClient; xc2; xc2 = xc2->xc_Next) {
         /* if a matching ID is found */
         if (xc2->xc_Identifier == xc->xc_Identifier) {
-          /* copy over existing client, but don't lose the list link */
-          new_xc = xc2->xc_Next;
-          xadCopyMem(XADM xc, xc2, sizeof(struct xadClient));
-          xc2->xc_Next = new_xc;
-          xc2->xc_Flags |= add_flags;
-          ok = XADTRUE;
+          /* only a newer version replaces an existing client */
+          if (xc->xc_ClientVersion > xc2->xc_ClientVersion ||
+              (xc->xc_ClientVersion == xc2->xc_ClientVersion &&
+               xc->xc_ClientRevision > xc2->xc_ClientRevision)) {
+            /* copy over existing client, but don't lose the list link */
+            new_xc = xc2->xc_Next;
+            xadCopyMem(XADM xc, xc2, sizeof(struct xadClient));
+            xc2->xc_Next = new_xc;
+            xc2->xc_Flags |= add_flags;
+            ok = XADTRUE;
+          }
           break;
         }
       }

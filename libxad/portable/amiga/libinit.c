@@ -361,7 +361,9 @@ static void InitClients(struct xadMasterBaseP * xadMasterBase)
               else
 #endif
               {
-                xadUINT32 i, size = *((xadUINT32 *) (sl-4))-16; /* 16 --> xadForman size */
+                xadUINT32 i, size = *((xadUINT32 *) (sl-4));
+
+                size = size > 16 ? size-16 : 0; /* 16 --> xadForman size */
 
                 /* scan the first segment for a forman structure */
                 for(i = 0; !need && i < size; i += 2)
