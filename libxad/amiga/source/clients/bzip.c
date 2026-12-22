@@ -130,6 +130,7 @@ struct BZIPstate {
 
   ULONG blocklen;      /* length of block */
   UBYTE err;           /* error code */
+  UBYTE eof;           /* flag - input used up, zeros handed out */
   UBYTE lastblock;     /* flag - is this the last block? */
   ULONG crc;           /* CRC-so-far */
   LONG  last;
@@ -144,6 +145,16 @@ static void bzip_fill_readbuf(struct BZIPstate *bzs) {
   struct xadMasterBase *xadMasterBase = bzs->xad;
   struct xadArchiveInfo *ai = bzs->ai;
   ULONG avail = ai->xai_InSize - ai->xai_InPos;
+
+  if (avail == 0) {
+    /* The decoder looks some bytes ahead: hand out zeros once, then stop. */
+    ULONG i;
+    if (bzs->eof) bzs->err = XADERR_INPUT;
+    bzs->eof = 1;
+    for (i = 0; i < 16; i++) bzs->readbuf[i] = 0;
+    bzs->bufend = (bzs->bufp = bzs->readbuf) + 16;
+    return;
+  }
 
   if (avail > BZIP_READBUF_SIZE) avail = BZIP_READBUF_SIZE;
   bzs->bufend = (bzs->bufp = bzs->readbuf) + avail;
@@ -384,7 +395,12 @@ static void bzip_getAndMoveToFrontDecode(struct BZIPstate *bzs) {
 
   if (bzs->err) return;
 
-  if (nextSym == EOB) { bzs->lastblock = (tmpOrigPtr < 0); return; }
+  if (nextSym == EOB) {
+    if (bzs->origPtr < 0 || bzs->origPtr > bzs->last)
+      bzs->err = XADERR_ILLEGALDATA;
+    bzs->lastblock = (tmpOrigPtr < 0);
+    return;
+  }
 
   /*--- acquire run-length bits, most significant first ---*/
   if (nextSym == RUNA || nextSym == RUNB) {
@@ -588,6 +604,7 @@ ASM(LONG) SAVEDS bzip_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   bzs->crc       = ~0;
   bzs->bitbuf    = 0;
   bzs->bitsleft  = 0;
+  bzs->eof       = 0;
   bzs->lastblock = 0;
   bzs->err       = XADERR_OK;
   bzs->block     = NULL;

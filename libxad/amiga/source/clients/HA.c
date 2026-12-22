@@ -350,6 +350,13 @@ static void HA_ac_in(struct HaArithData *dat, xadUINT16 low, xadUINT16 high, xad
 {
   xadUINT32 r;
 
+  if(!tot) /* only with damaged data */
+  {
+    dat->io->xio_Flags |= XADIOF_ERROR;
+    dat->io->xio_Error = XADERR_ILLEGALDATA;
+    return;
+  }
+
   r = (xadUINT32)(dat->h - dat->l)+1;
   dat->h = (xadUINT16)(r*high/tot-1)+dat->l;
   dat->l += (xadUINT16)(r*low/tot);
@@ -498,7 +505,7 @@ static xadINT32 HA_asc(struct xadInOut *io)
     HA_tupd(dat->ptab,HA_PTCODES,HA_MAXPT,HA_PTSTEP,0);
 
     HA_ac_init_decode(&dat->arith);
-    for(;;)
+    while(!(io->xio_Flags & XADIOF_ERROR)) /* damaged data may have no end code */
     {
       tv = HA_ac_threshold_val(&dat->arith, dat->ttab[dat->ttcon][0]+dat->ttab[dat->ttcon][1]+1);
       i = dat->ttab[dat->ttcon][0]+dat->ttab[dat->ttcon][1];
@@ -686,6 +693,12 @@ static xadINT32 HA_asc(struct xadInOut *io)
           p = dat->bbf-1-p;
         else
           p=dat->cblen-1-p+dat->bbf;
+        if(p >= dat->cblen) /* distance larger than the window */
+        {
+          io->xio_Flags |= XADIOF_ERROR;
+          io->xio_Error = XADERR_ILLEGALDATA;
+          break;
+        }
         while (l--)
         {
           dat->b[dat->bbf] = xadIOPutChar(io, dat->b[p]);
