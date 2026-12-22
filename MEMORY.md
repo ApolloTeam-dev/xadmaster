@@ -27,8 +27,15 @@
   of `& 7`.
 - libnix `stricmp`/`strnicmp` use a global UtilityBase that a library never
   opens, and `sprintf` pulls in stdio. `apollo/runtime.c` has replacements.
-- The XPK developer headers are not in ApolloCrossDev. Without them the
-  library refuses XPK-packed data (`XAD_NO_XPK`).
+- The XPK developer headers are not in ApolloCrossDev and may not go into this
+  repository (non-commercial licence). They come from Aminet, see README.
+  Without them XPK-packed data is refused (`XAD_NO_XPK`). R10 does not ship
+  `xpkmaster.library`.
+- `make` does not rebuild when only flags change: use another `OUT`.
+- GCC merged the decryption path of Zip into the byte reader, so every input
+  byte saved and restored eight registers. Keep rare paths in a function of
+  their own that is not inlined.
+- `xadUnDisk` waits for a key on unknown data: give scripts `<NIL:`.
 - Zip borrows the mask table of DMS when `XADMASTERFILE` is defined, and AMPK
   borrows two tables the same way. With DMS in its own file the borrowed table
   is silently all zeros. Check this for every client that is built in or out.
