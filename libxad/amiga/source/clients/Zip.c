@@ -360,7 +360,7 @@ static const xadUINT8 remapPC8[32-5] = {
 
 XADGETINFO(Zip)
 {
-  struct xadFileInfo *fi = 0, *fi2;
+  struct xadFileInfo *fi = 0, *fi2, *ficentral = 0;
   struct ZipLocal zl;
   struct ZipCentral zc;
   struct ZipEnd ze;
@@ -506,8 +506,14 @@ XADGETINFO(Zip)
           }
           else
           {
-            for(fi2 = ai->xai_FileInfo; fi2 && ZIPPI(fi2)->Offset != o; fi2 = fi2->xfi_Next)
+            /* mostly in the same order: look from the last one found first */
+            for(fi2 = ficentral; fi2 && ZIPPI(fi2)->Offset != o; fi2 = fi2->xfi_Next)
               ;
+            if(!fi2)
+              for(fi2 = ai->xai_FileInfo; fi2 && ZIPPI(fi2)->Offset != o; fi2 = fi2->xfi_Next)
+                ;
+            if(fi2)
+              ficentral = fi2;
           }
 
           if(fi2 && !err)

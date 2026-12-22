@@ -68,9 +68,16 @@ FUNCxadFileUnArc /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
     {
       struct xadFileInfo *fi;
 
-      fi = ai->xaip_ArchiveInfo.xai_FileInfo;
+      /* mostly the next file is wanted: look from the last one first */
+      fi = ai->xaip_ArchiveInfo.xai_CurFile;
       while(fi && fi->xfi_EntryNumber != entry)
         fi = fi->xfi_Next;
+      if(!fi)
+      {
+        fi = ai->xaip_ArchiveInfo.xai_FileInfo;
+        while(fi && fi->xfi_EntryNumber != entry)
+          fi = fi->xfi_Next;
+      }
 
       if(!fi || fi->xfi_EntryNumber != entry || (fi->xfi_Flags
       & (XADFIF_DIRECTORY|XADFIF_LINK)))
