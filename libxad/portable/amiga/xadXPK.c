@@ -23,6 +23,15 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+#ifdef XAD_NO_XPK /* built without the XPK developer headers */
+static xadERROR xpkDecrunch(xadUINT8 **str, xadUINT32 *size,
+struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
+{
+  *str = 0; *size = 0;
+  return XADERR_NOTSUPPORTED;
+}
+#else
+
 #include <proto/xpkmaster.h>
 #include <proto/xadmaster.h>
 #include <proto/exec.h>
@@ -127,5 +136,7 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
 
   return err;
 }
+
+#endif /* XAD_NO_XPK */
 
 #endif /* XADMASTER_XADXPK_C */

@@ -46,14 +46,27 @@ void DebugClient(const struct xadArchiveInfo *ai, const xadSTRING *, ...);      
 #define XADNEXTCLIENT 0
 
 #include "clients/Ace.c"
+#ifdef XAD_APOLLO /* the common archive clients are built in again */
+#include "../amiga/source/clients/bzip2.c"
+#endif
 #include "clients/Cpio.c"
 #include "clients/CrunchDisk.c"
 #include "clients/DCS.c"
 #include "clients/FS_Amiga.c"
 #include "clients/FS_FAT.c"
 #include "clients/FS_SOS.c"
+#ifdef XAD_APOLLO
+#include "../amiga/source/clients/LhA.c"
+#include "../amiga/source/clients/LZX.c"
+#endif
 #include "clients/SuperDuper3.c"
+#ifdef XAD_APOLLO
+#include "../amiga/source/clients/Tar.c"
+#endif
 #include "clients/xDisk.c"
+#ifdef XAD_APOLLO
+#include "../amiga/source/clients/Zip.c"
+#endif
 
 const struct xadClient * const RealFirstClient = XADNEXTCLIENT;
 

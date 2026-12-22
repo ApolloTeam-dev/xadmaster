@@ -1,0 +1,1057 @@
+/Users/willemdrijver/ApolloCrossDev/Compilers/GCC-6.50-Dev/bin/m68k-amigaos-gcc -noixemul -m68080 -O2 -fomit-frame-pointer -funsigned-char -Wall -Wno-pointer-sign -I../libxad/portable/include -I../libxad/portable/clients -I../libxad/portable/amiga -I../libxad/portable -I../libxad/amiga/source/clients -I../libxad/amiga/include/C -DAMIGA -D__NOLIBBASE__ -DXAD_GPLCLIENTS -DXAD_APOLLO -DXAD_NO_XPK  -MMD -MP -c ../libxad/portable/amiga/libinit.c -o build/libinit.o
+../libxad/portable/amiga/libinit.c: In function 'LibInit':
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:452:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_InHookFH,       InHookFH);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:453:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_OutHookFH,      OutHookFH);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:454:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_InHookMem,      InHookMem);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:455:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_OutHookMem,     OutHookMem);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:456:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_InHookStream,   InHookStream);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:457:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_OutHookStream,  OutHookStream);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:458:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_InHookDisk,     InHookDisk);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:459:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_OutHookDisk,    OutHookDisk);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:460:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_InHookSplitted, InHookSplitted);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:48:19: warning: assignment from incompatible pointer type [-Wincompatible-pointer-types]
+     (HOOK).h_Entry=(HOOKFUNC)FUNC
+                   ^
+../libxad/portable/amiga/libinit.c:461:3: note: in expansion of macro 'SETHOOK'
+   SETHOOK(xadMasterBase->xmb_InHookDiskArc,  InHookDiskArc);
+   ^~~~~~~
+../libxad/portable/amiga/libinit.c:516:2: warning: label 'error' defined but not used [-Wunused-label]
+  error:
+  ^~~~~
+/Users/willemdrijver/ApolloCrossDev/Compilers/GCC-6.50-Dev/bin/m68k-amigaos-gcc -noixemul -m68080 -O2 -fomit-frame-pointer -funsigned-char -Wall -Wno-pointer-sign -I../libxad/portable/include -I../libxad/portable/clients -I../libxad/portable/amiga -I../libxad/portable -I../libxad/amiga/source/clients -I../libxad/amiga/include/C -DAMIGA -D__NOLIBBASE__ -DXAD_GPLCLIENTS -DXAD_APOLLO -DXAD_NO_XPK  -MMD -MP -c ../libxad/portable/all.c -o build/all.o
+In file included from ../libxad/portable/all.c:33:0:
+../libxad/portable/dates.c: In function 'LIBxadConvertDatesA':
+../libxad/portable/dates.c:270:11: warning: initialization from incompatible pointer type [-Wincompatible-pointer-types]
+           CurrentTime(&timeval, &xadi.xd_Micros);
+           ^~~~~~~~~~~
+../libxad/portable/dates.c:270:11: warning: initialization from incompatible pointer type [-Wincompatible-pointer-types]
+In file included from ../libxad/portable/all.c:37:0:
+../libxad/portable/filename.c: In function 'makestring':
+../libxad/portable/filename.c:133:36: warning: value computed is not used [-Wunused-value]
+       str->ucstring[str->ucsize++] == i;
+       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~
+../libxad/portable/filename.c:162:36: warning: value computed is not used [-Wunused-value]
+       str->ucstring[str->ucsize++] == i;
+       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/include/privdefs.h:36,
+                 from ../libxad/portable/include/functions.h:31,
+                 from ../libxad/portable/all.c:29:
+../libxad/portable/filename.c: In function 'LIBxadGetDefaultNameA':
+../libxad/portable/filename.c:749:5: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     xadMasterBase->xmb_DefaultName, errcode ? XAD_ERRORCODE : TAG_IGNORE,
+     ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:749:5: note: (near initialization for '_tags[1]')
+     xadMasterBase->xmb_DefaultName, errcode ? XAD_ERRORCODE : TAG_IGNORE,
+     ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:750:5: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     errcode, TAG_DONE);
+     ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:750:5: note: (near initialization for '_tags[3]')
+     errcode, TAG_DONE);
+     ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:770:39: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+           XAD_ERRORCODE : TAG_IGNORE, errcode, XAD_STRINGSIZE,
+                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:770:39: note: (near initialization for '_tags[1]')
+           XAD_ERRORCODE : TAG_IGNORE, errcode, XAD_STRINGSIZE,
+                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:771:42: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+           namesize-extsize, XAD_CSTRING, ai->xai_InName,
+                                          ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:771:42: note: (near initialization for '_tags[5]')
+           namesize-extsize, XAD_CSTRING, ai->xai_InName,
+                                          ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:774:24: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+           XAD_CSTRING, ext+extsize+1, TAG_DONE);
+                        ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:774:24: note: (near initialization for '_tags[11]')
+           XAD_CSTRING, ext+extsize+1, TAG_DONE);
+                        ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:780:31: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+   XAD_ERRORCODE : TAG_IGNORE, errcode, XAD_CSTRING, ai->xai_InName,
+                               ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:780:31: note: (near initialization for '_tags[1]')
+   XAD_ERRORCODE : TAG_IGNORE, errcode, XAD_CSTRING, ai->xai_InName,
+                               ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:780:53: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+   XAD_ERRORCODE : TAG_IGNORE, errcode, XAD_CSTRING, ai->xai_InName,
+                                                     ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/filename.c:780:53: note: (near initialization for '_tags[3]')
+   XAD_ERRORCODE : TAG_IGNORE, errcode, XAD_CSTRING, ai->xai_InName,
+                                                     ^
+../libxad/amiga/include/C/inline/xadmaster.h:196:21: note: in definition of macro 'xadConvertName'
+  ({ULONG _tags[] = {tags}; xadConvertNameA((charset), (const struct TagItem *) _tags);})
+                     ^~~~
+In file included from ../libxad/portable/all.c:41:0:
+../libxad/portable/amiga/hook_disk.c: In function 'writedisk':
+../libxad/portable/amiga/hook_disk.c:97:44: warning: assignment makes pointer from integer without a cast [-Wint-conversion]
+     ((struct IOExtTD *) io)->iotd_SecLabel = (xadUINT32) sec;
+                                            ^
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/include/privdefs.h:36,
+                 from ../libxad/portable/include/functions.h:31,
+                 from ../libxad/portable/all.c:29:
+../libxad/portable/hook_diskarc.c: In function 'InHookDiskArc':
+../libxad/portable/hook_diskarc.c:72:37: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         dap->insize, XAD_OUTMEMORY, dap->buffer, XAD_ENTRYNUMBER,
+                                     ^
+../libxad/amiga/include/C/inline/xadmaster.h:78:21: note: in definition of macro 'xadDiskUnArc'
+  ({ULONG _tags[] = {tags}; xadDiskUnArcA((ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/hook_diskarc.c:72:37: note: (near initialization for '_tags[3]')
+         dap->insize, XAD_OUTMEMORY, dap->buffer, XAD_ENTRYNUMBER,
+                                     ^
+../libxad/amiga/include/C/inline/xadmaster.h:78:21: note: in definition of macro 'xadDiskUnArc'
+  ({ULONG _tags[] = {tags}; xadDiskUnArcA((ai), (const struct TagItem *) _tags);})
+                     ^~~~
+/Users/willemdrijver/ApolloCrossDev/Compilers/GCC-6.50-Dev/bin/m68k-amigaos-gcc -noixemul -m68080 -O2 -fomit-frame-pointer -funsigned-char -Wall -Wno-pointer-sign -I../libxad/portable/include -I../libxad/portable/clients -I../libxad/portable/amiga -I../libxad/portable -I../libxad/amiga/source/clients -I../libxad/amiga/include/C -DAMIGA -D__NOLIBBASE__ -DXAD_GPLCLIENTS -DXAD_APOLLO -DXAD_NO_XPK  -MMD -MP -c ../libxad/portable/clients.c -o build/clients.o
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/amiga/xadClient.h:26,
+                 from ../libxad/portable/clients/xadIO.h:26,
+                 from ../libxad/portable/clients/xadIO.c:41,
+                 from ../libxad/portable/clients.c:42:
+../libxad/portable/clients/xadIO.c: In function 'xadIOWriteBuf':
+../libxad/portable/clients/xadIO.c:294:67: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+       io->xio_Flags & XADIOF_NOCRC16 ? TAG_IGNORE : XAD_GETCRC16, &io->xio_CRC16,
+                                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/xadIO.c:294:67: note: (near initialization for '_tags[1]')
+       io->xio_Flags & XADIOF_NOCRC16 ? TAG_IGNORE : XAD_GETCRC16, &io->xio_CRC16,
+                                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/xadIO.c:295:67: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+       io->xio_Flags & XADIOF_NOCRC32 ? TAG_DONE   : XAD_GETCRC32, &io->xio_CRC32,
+                                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/xadIO.c:295:67: note: (near initialization for '_tags[3]')
+       io->xio_Flags & XADIOF_NOCRC32 ? TAG_DONE   : XAD_GETCRC32, &io->xio_CRC32,
+                                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c: In function 'AceExtractEntry':
+../libxad/portable/clients/Ace.c:531:111: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+           if(!(err = xadHookTagAccess(XADM XADAC_READ, i, ad->dcpr_text+ad->dcpr_dpos,  ad->ai, XAD_GETCRC32, &ad->crc32,
+                                                                                                               ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:531:111: note: (near initialization for '_tags[1]')
+           if(!(err = xadHookTagAccess(XADM XADAC_READ, i, ad->dcpr_text+ad->dcpr_dpos,  ad->ai, XAD_GETCRC32, &ad->crc32,
+                                                                                                               ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c: In function 'Ace_GetInfo':
+../libxad/portable/clients/Ace.c:606:82: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 xadConvertDates(XADM XAD_DATECURRENTTIME, 1, XAD_GETDATEXADDATE, &fi2->xfi_Date, TAG_DONE);
+                                                                                  ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:606:82: note: (near initialization for '_tags[3]')
+                 xadConvertDates(XADM XAD_DATECURRENTTIME, 1, XAD_GETDATEXADDATE, &fi2->xfi_Date, TAG_DONE);
+                                                                                  ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:668:94: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertProtection(XADM XAD_PROTMSDOS, EndGetI32(bptr+15), XAD_GETPROTAMIGA, &fi2->xfi_Protection, TAG_DONE);
+                                                                                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:668:94: note: (near initialization for '_tags[3]')
+               xadConvertProtection(XADM XAD_PROTMSDOS, EndGetI32(bptr+15), XAD_GETPROTAMIGA, &fi2->xfi_Protection, TAG_DONE);
+                                                                                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:669:91: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(bptr+11), XAD_GETDATEXADDATE, &fi2->xfi_Date, TAG_DONE);
+                                                                                           ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:669:91: note: (near initialization for '_tags[3]')
+               xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(bptr+11), XAD_GETDATEXADDATE, &fi2->xfi_Date, TAG_DONE);
+                                                                                           ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c: In function 'Ace_UnArchive':
+../libxad/portable/clients/Ace.c:750:87: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+       if(!(err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc32, XAD_USESKIPINFO, 1, TAG_DONE)))
+                                                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Ace.c:750:87: note: (near initialization for '_tags[1]')
+       if(!(err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc32, XAD_USESKIPINFO, 1, TAG_DONE)))
+                                                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c: In function 'bzip2_GetInfo':
+../libxad/portable/../amiga/source/clients/bzip2.c:1676:62: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+   fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1676:62: note: (near initialization for '_tags[1]')
+   fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1677:39: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                        XAD_EXTENSION, ".bz", XAD_EXTENSION, ".bz2",
+                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1677:39: note: (near initialization for '_tags[3]')
+                        XAD_EXTENSION, ".bz", XAD_EXTENSION, ".bz2",
+                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1677:61: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                        XAD_EXTENSION, ".bz", XAD_EXTENSION, ".bz2",
+                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1677:61: note: (near initialization for '_tags[5]')
+                        XAD_EXTENSION, ".bz", XAD_EXTENSION, ".bz2",
+                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1678:39: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                        XAD_EXTENSION, ".tbz;.tar", XAD_EXTENSION, ".tbz2;.tar",
+                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1678:39: note: (near initialization for '_tags[7]')
+                        XAD_EXTENSION, ".tbz;.tar", XAD_EXTENSION, ".tbz2;.tar",
+                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1678:67: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                        XAD_EXTENSION, ".tbz;.tar", XAD_EXTENSION, ".tbz2;.tar",
+                                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1678:67: note: (near initialization for '_tags[9]')
+                        XAD_EXTENSION, ".tbz;.tar", XAD_EXTENSION, ".tbz2;.tar",
+                                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1682:68: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+   xadConvertDates(XADM XAD_DATECURRENTTIME, 1, XAD_GETDATEXADDATE, &fi->xfi_Date,
+                                                                    ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/bzip2.c:1682:68: note: (near initialization for '_tags[3]')
+   xadConvertDates(XADM XAD_DATECURRENTTIME, 1, XAD_GETDATEXADDATE, &fi->xfi_Date,
+                                                                    ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Cpio.c: In function 'Cpio_GetInfo':
+../libxad/portable/clients/Cpio.c:241:77: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             xadConvertProtection(XADM XAD_PROTUNIX, a, XAD_GETPROTFILEINFO, fi,
+                                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Cpio.c:241:77: note: (near initialization for '_tags[3]')
+             xadConvertProtection(XADM XAD_PROTUNIX, a, XAD_GETPROTFILEINFO, fi,
+                                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Cpio.c:244:33: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/Cpio.c:244:33: note: (near initialization for '_tags[5]')
+             XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+In file included from ../libxad/portable/clients.c:53:0:
+../libxad/portable/clients/CrunchDisk.c: In function 'CrunchDisk_UnArchive':
+../libxad/portable/clients/CrunchDisk.c:271:36: warning: passing argument 1 of 'xpkDecrunch' from incompatible pointer type [-Wincompatible-pointer-types]
+             if(!(err = xpkDecrunch(&s, &dat.s, ai, xadMasterBase)))
+                                    ^
+In file included from ../libxad/portable/clients/CrunchDisk.c:27:0,
+                 from ../libxad/portable/clients.c:53:
+../libxad/portable/amiga/xadXPK.c:27:17: note: expected 'xadUINT8 ** {aka unsigned char **}' but argument is of type 'xadSTRING ** {aka char **}'
+ static xadERROR xpkDecrunch(xadUINT8 **str, xadUINT32 *size,
+                 ^~~~~~~~~~~
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/amiga/xadClient.h:26,
+                 from ../libxad/portable/clients/xadIO.h:26,
+                 from ../libxad/portable/clients/xadIO.c:41,
+                 from ../libxad/portable/clients.c:42:
+../libxad/portable/clients/FS_Amiga.c: In function 'parsedir':
+../libxad/portable/clients/FS_Amiga.c:283:55: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:283:55: note: (near initialization for '_tags[1]')
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:283:90: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                          ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:283:90: note: (near initialization for '_tags[3]')
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                          ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:314:57: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                         ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:314:57: note: (near initialization for '_tags[1]')
+                 xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                         ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:314:92: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:314:92: note: (near initialization for '_tags[3]')
+                 xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:346:55: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:346:55: note: (near initialization for '_tags[1]')
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:346:90: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                          ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:346:90: note: (near initialization for '_tags[3]')
+               xadConvertDates(XADM XAD_DATEDATESTAMP, &fh->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                          ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c: In function 'FSAmiga_GetInfo':
+../libxad/portable/clients/FS_Amiga.c:483:61: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                     xadConvertDates(XADM XAD_DATEDATESTAMP, &pd.fh1->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:483:61: note: (near initialization for '_tags[1]')
+                     xadConvertDates(XADM XAD_DATEDATESTAMP, &pd.fh1->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:483:100: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                     xadConvertDates(XADM XAD_DATEDATESTAMP, &pd.fh1->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                                    ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_Amiga.c:483:100: note: (near initialization for '_tags[3]')
+                     xadConvertDates(XADM XAD_DATEDATESTAMP, &pd.fh1->afs_Date, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                                    ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_FAT.c: In function 'FATparsedir':
+../libxad/portable/clients/FS_FAT.c:285:97: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 if(xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(mem+i+14), XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE))
+                                                                                                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_FAT.c:285:97: note: (near initialization for '_tags[3]')
+                 if(xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(mem+i+14), XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE))
+                                                                                                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_FAT.c:286:96: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                   xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(mem+i+22), XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_FAT.c:286:96: note: (near initialization for '_tags[3]')
+                   xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(mem+i+22), XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_FAT.c:290:87: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 xadConvertProtection(XADM XAD_PROTMSDOS, mem[i+11], XAD_GETPROTAMIGA, &fi->xfi_Protection, TAG_DONE);
+                                                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_FAT.c:290:87: note: (near initialization for '_tags[3]')
+                 xadConvertProtection(XADM XAD_PROTMSDOS, mem[i+11], XAD_GETPROTAMIGA, &fi->xfi_Protection, TAG_DONE);
+                                                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_SOS.c: In function 'SOS_GetInfo':
+../libxad/portable/clients/FS_SOS.c:108:7: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+       &fi->xfi_Date, TAG_DONE);
+       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/clients/FS_SOS.c:108:7: note: (near initialization for '_tags[3]')
+       &fi->xfi_Date, TAG_DONE);
+       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c: In function 'LhAParseExt':
+../libxad/portable/../amiga/source/clients/LhA.c:245:9: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         fi, TAG_DONE);
+         ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:245:9: note: (near initialization for '_tags[3]')
+         fi, TAG_DONE);
+         ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:249:70: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         xadConvertDates(XADM XAD_DATEUNIX, time, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                      ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:249:70: note: (near initialization for '_tags[3]')
+         xadConvertDates(XADM XAD_DATEUNIX, time, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                                      ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:252:29: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:252:29: note: (near initialization for '_tags[3]')
+         XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:312:68: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai, XAD_EXTENSION,
+                                                                    ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:312:68: note: (near initialization for '_tags[1]')
+         fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai, XAD_EXTENSION,
+                                                                    ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:313:9: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+         ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:313:9: note: (near initialization for '_tags[3]')
+         ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+         ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:313:32: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:313:32: note: (near initialization for '_tags[5]')
+         ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c: In function 'LhA_GetInfo':
+../libxad/portable/../amiga/source/clients/LhA.c:448:76: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:448:76: note: (near initialization for '_tags[1]')
+                 fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:449:32: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 XAD_EXTENSION, ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:449:32: note: (near initialization for '_tags[3]')
+                 XAD_EXTENSION, ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:449:55: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 XAD_EXTENSION, ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:449:55: note: (near initialization for '_tags[5]')
+                 XAD_EXTENSION, ".lha", XAD_EXTENSION, ".lzh", TAG_DONE);
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:453:35: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:453:35: note: (near initialization for '_tags[3]')
+               XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c: In function 'LhA_UnArchive':
+../libxad/portable/../amiga/source/clients/LhA.c:1960:80: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC16, &crc, TAG_DONE);
+                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:1960:80: note: (near initialization for '_tags[1]')
+     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC16, &crc, TAG_DONE);
+                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c: In function 'Zoo_GetInfo':
+../libxad/portable/../amiga/source/clients/LhA.c:2196:13: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             &fi->xfi_Date, TAG_DONE);
+             ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:2196:13: note: (near initialization for '_tags[3]')
+             &fi->xfi_Date, TAG_DONE);
+             ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c: In function 'Zoo_UnArchive':
+../libxad/portable/../amiga/source/clients/LhA.c:2333:80: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC16, &crc, TAG_DONE);
+                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:2333:80: note: (near initialization for '_tags[1]')
+     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC16, &crc, TAG_DONE);
+                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c: In function 'Arj_GetInfo':
+../libxad/portable/../amiga/source/clients/LhA.c:2619:17: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 &fi->xfi_Date, TAG_DONE);
+                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:2619:17: note: (near initialization for '_tags[3]')
+                 &fi->xfi_Date, TAG_DONE);
+                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:2621:38: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 XAD_GETPROTFILEINFO, fi, TAG_DONE);
+                                      ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LhA.c:2621:38: note: (near initialization for '_tags[3]')
+                 XAD_GETPROTFILEINFO, fi, TAG_DONE);
+                                      ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LZX.c: In function 'LZX_GetInfo':
+../libxad/portable/../amiga/source/clients/LZX.c:245:55: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 xadConvertDates(XADM XAD_DATEXADDATE, &d, XAD_GETDATEXADDATE,
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LZX.c:245:55: note: (near initialization for '_tags[1]')
+                 xadConvertDates(XADM XAD_DATEXADDATE, &d, XAD_GETDATEXADDATE,
+                                                       ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LZX.c:246:17: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 &fi->xfi_Date, TAG_DONE);
+                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LZX.c:246:17: note: (near initialization for '_tags[3]')
+                 &fi->xfi_Date, TAG_DONE);
+                 ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LZX.c: In function 'LZX_UnArchive':
+../libxad/portable/../amiga/source/clients/LZX.c:894:85: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     if(!(ret = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc, TAG_DONE)) && ~crc != LZXPE(fi)->CRC)
+                                                                                     ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/LZX.c:894:85: note: (near initialization for '_tags[1]')
+     if(!(ret = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc, TAG_DONE)) && ~crc != LZXPE(fi)->CRC)
+                                                                                     ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+In file included from ../libxad/portable/clients.c:64:0:
+../libxad/portable/../amiga/source/clients/Tar.c: In function 'Tar_GetInfo':
+../libxad/portable/../amiga/source/clients/Tar.c:274:23: warning: value computed is not used [-Wunused-value]
+           name[--a-1] == 0;
+           ~~~~~~~~~~~~^~~~
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/amiga/xadClient.h:26,
+                 from ../libxad/portable/clients/xadIO.h:26,
+                 from ../libxad/portable/clients/xadIO.c:41,
+                 from ../libxad/portable/clients.c:42:
+../libxad/portable/../amiga/source/clients/Tar.c:367:30: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         XAD_GETPROTFILEINFO, fi, TAG_DONE);
+                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Tar.c:367:30: note: (near initialization for '_tags[3]')
+         XAD_GETPROTFILEINFO, fi, TAG_DONE);
+                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Tar.c:373:51: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+         XAD_MAKELOCALDATE, 1, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Tar.c:373:51: note: (near initialization for '_tags[5]')
+         XAD_MAKELOCALDATE, 1, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
+                                                   ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+In file included from ../libxad/portable/clients.c:66:0:
+../libxad/portable/clients/xDisk.c: In function 'xDisk_GetInfo':
+../libxad/portable/clients/xDisk.c:130:29: warning: passing argument 1 of 'xpkDecrunch' from incompatible pointer type [-Wincompatible-pointer-types]
+       if((err = xpkDecrunch(&ti->xti_Text, &ti->xti_Size, ai,
+                             ^
+In file included from ../libxad/portable/clients/CrunchDisk.c:27:0,
+                 from ../libxad/portable/clients.c:53:
+../libxad/portable/amiga/xadXPK.c:27:17: note: expected 'xadUINT8 ** {aka unsigned char **}' but argument is of type 'xadSTRING ** {aka char **}'
+ static xadERROR xpkDecrunch(xadUINT8 **str, xadUINT32 *size,
+                 ^~~~~~~~~~~
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/amiga/xadClient.h:26,
+                 from ../libxad/portable/clients/xadIO.h:26,
+                 from ../libxad/portable/clients/xadIO.c:41,
+                 from ../libxad/portable/clients.c:42:
+../libxad/portable/../amiga/source/clients/Zip.c: In function 'ParseZipExt':
+../libxad/portable/../amiga/source/clients/Zip.c:180:46: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             +(r[4]<<24), XAD_GETDATEXADDATE, &fi->xfi_Date, XAD_MAKELOCALDATE,
+                                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:180:46: note: (near initialization for '_tags[3]')
+             +(r[4]<<24), XAD_GETDATEXADDATE, &fi->xfi_Date, XAD_MAKELOCALDATE,
+                                              ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+In file included from ../libxad/portable/clients.c:68:0:
+../libxad/portable/../amiga/source/clients/Zip.c: In function 'ZIPScanSize':
+../libxad/portable/../amiga/source/clients/Zip.c:319:68: warning: suggest parentheses around '&&' within '||' [-Wparentheses]
+         && buf[i+12] == 'P' && buf[i+13] == 'K' && (buf[i+14] == 1 && buf[i+15] == 2 || buf[i+14] == 3 && buf[i+15] == 4))   /* HC 05/Dec/2026: added PK test to avoid false positive on small files */
+                                                     ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In file included from ../libxad/amiga/include/C/proto/xadmaster.h:27:0,
+                 from ../libxad/portable/amiga/xadClient.h:26,
+                 from ../libxad/portable/clients/xadIO.h:26,
+                 from ../libxad/portable/clients/xadIO.c:41,
+                 from ../libxad/portable/clients.c:42:
+../libxad/portable/../amiga/source/clients/Zip.c: In function 'Zip_GetInfo':
+../libxad/portable/../amiga/source/clients/Zip.c:405:77: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 fi2->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:405:77: note: (near initialization for '_tags[1]')
+                 fi2->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:406:32: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+                 XAD_EXTENSION, ".zip", TAG_DONE);
+                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:406:32: note: (near initialization for '_tags[3]')
+                 XAD_EXTENSION, ".zip", TAG_DONE);
+                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:423:15: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               &fi2->xfi_Date, TAG_DONE);
+               ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:423:15: note: (near initialization for '_tags[3]')
+               &fi2->xfi_Date, TAG_DONE);
+               ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:520:15: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               &fi2->xfi_Protection, TAG_DONE);
+               ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:520:15: note: (near initialization for '_tags[3]')
+               &fi2->xfi_Protection, TAG_DONE);
+               ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:526:15: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               &fi2->xfi_Protection, TAG_DONE);
+               ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:526:15: note: (near initialization for '_tags[3]')
+               &fi2->xfi_Protection, TAG_DONE);
+               ^
+../libxad/amiga/include/C/inline/xadmaster.h:133:21: note: in definition of macro 'xadConvertProtection'
+  ({ULONG _tags[] = {tags}; xadConvertProtectionA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:567:86: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+               xadConvertDates(XADM XAD_DATECURRENTTIME, XADTRUE, XAD_GETDATEXADDATE, &fi2->xfi_Date, TAG_DONE);
+                                                                                      ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:567:86: note: (near initialization for '_tags[3]')
+               xadConvertDates(XADM XAD_DATECURRENTTIME, XADTRUE, XAD_GETDATEXADDATE, &fi2->xfi_Date, TAG_DONE);
+                                                                                      ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c: In function 'Zipflush':
+../libxad/portable/../amiga/source/clients/Zip.c:695:93: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     zd->errcode = xadHookTagAccess(XADM XADAC_WRITE, size, zd->Slide, zd->ai, XAD_GETCRC32, &zd->CRC, TAG_DONE);
+                                                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:695:93: note: (near initialization for '_tags[1]')
+     zd->errcode = xadHookTagAccess(XADM XADAC_WRITE, size, zd->Slide, zd->ai, XAD_GETCRC32, &zd->CRC, TAG_DONE);
+                                                                                             ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c: In function 'Zip_UnArchive':
+../libxad/portable/../amiga/source/clients/Zip.c:2273:80: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc, TAG_DONE);
+                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2273:80: note: (near initialization for '_tags[1]')
+     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc, TAG_DONE);
+                                                                                ^
+../libxad/amiga/include/C/inline/xadmaster.h:124:21: note: in definition of macro 'xadHookTagAccess'
+  ({ULONG _tags[] = {tags}; xadHookTagAccessA((command), (data), (buffer), (ai), (const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c: In function 'GZip_GetInfo':
+../libxad/portable/../amiga/source/clients/Zip.c:2583:11: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+           &fi->xfi_Date, TAG_DONE);
+           ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2583:11: note: (near initialization for '_tags[3]')
+           &fi->xfi_Date, TAG_DONE);
+           ^
+../libxad/amiga/include/C/inline/xadmaster.h:99:21: note: in definition of macro 'xadConvertDates'
+  ({ULONG _tags[] = {tags}; xadConvertDatesA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2591:72: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                                        ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2591:72: note: (near initialization for '_tags[1]')
+             fi->xfi_FileName = xadGetDefaultName(XADM XAD_ARCHIVEINFO, ai,
+                                                                        ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2592:28: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_EXTENSION, ".gz",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2592:28: note: (near initialization for '_tags[3]')
+             XAD_EXTENSION, ".gz",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2593:28: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_EXTENSION, ".tgz;.tar",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2593:28: note: (near initialization for '_tags[5]')
+             XAD_EXTENSION, ".tgz;.tar",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2594:28: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_EXTENSION, ".z",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2594:28: note: (near initialization for '_tags[7]')
+             XAD_EXTENSION, ".z",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2595:28: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_EXTENSION, ".adz;.adf",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2595:28: note: (near initialization for '_tags[9]')
+             XAD_EXTENSION, ".adz;.adf",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2596:28: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_EXTENSION, ".tcx",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2596:28: note: (near initialization for '_tags[11]')
+             XAD_EXTENSION, ".tcx",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2597:28: warning: initialization makes integer from pointer without a cast [-Wint-conversion]
+             XAD_EXTENSION, ".tzx",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+../libxad/portable/../amiga/source/clients/Zip.c:2597:28: note: (near initialization for '_tags[13]')
+             XAD_EXTENSION, ".tzx",
+                            ^
+../libxad/amiga/include/C/inline/xadmaster.h:205:21: note: in definition of macro 'xadGetDefaultName'
+  ({ULONG _tags[] = {tags}; xadGetDefaultNameA((const struct TagItem *) _tags);})
+                     ^~~~
+In file included from ../libxad/portable/clients.c:42:0:
+At top level:
+../libxad/portable/clients/xadIO.c:230:24: warning: 'xadIODropBitsLow' defined but not used [-Wunused-function]
+ XADIOFUNCMODEBITS void xadIODropBitsLow(struct xadInOut *io, xadUINT8 bits)
+                        ^~~~~~~~~~~~~~~~
+../libxad/portable/clients/xadIO.c:220:29: warning: 'xadIOReadBitsLow' defined but not used [-Wunused-function]
+ XADIOFUNCMODEBITS xadUINT32 xadIOReadBitsLow(struct xadInOut *io, xadUINT8 bits)
+                             ^~~~~~~~~~~~~~~~
+../libxad/portable/clients/xadIO.c:198:29: warning: 'xadIOGetBitsLowR' defined but not used [-Wunused-function]
+ XADIOFUNCMODEBITS xadUINT32 xadIOGetBitsLowR(struct xadInOut *io, xadUINT8 bits)
+                             ^~~~~~~~~~~~~~~~
+In file included from ../libxad/portable/clients.c:64:0:
+../libxad/portable/../amiga/source/clients/Tar.c: In function 'Tar_GetInfo':
+../libxad/portable/../amiga/source/clients/Tar.c:364:30: warning: 'amigaprot' may be used uninitialized in this function [-Wmaybe-uninitialized]
+           fi->xfi_Protection = amigaprot;
+           ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~
+/Users/willemdrijver/ApolloCrossDev/Compilers/GCC-6.50-Dev/bin/m68k-amigaos-gcc -noixemul -m68080 -O2 -fomit-frame-pointer -funsigned-char -Wall -Wno-pointer-sign -I../libxad/portable/include -I../libxad/portable/clients -I../libxad/portable/amiga -I../libxad/portable -I../libxad/amiga/source/clients -I../libxad/amiga/include/C -DAMIGA -D__NOLIBBASE__ -DXAD_GPLCLIENTS -DXAD_APOLLO -DXAD_NO_XPK  -MMD -MP -c runtime.c -o build/runtime.o
+/Users/willemdrijver/ApolloCrossDev/Compilers/GCC-6.50-Dev/bin/m68k-amigaos-gcc -noixemul -m68080 -nostartfiles -Wl,-Map,build/xadmaster.map build/libinit.o build/all.o build/clients.o build/runtime.o -o build/xadmaster.library.sym
+/Users/willemdrijver/ApolloCrossDev/Compilers/GCC-6.50-Dev/bin/m68k-amigaos-strip build/xadmaster.library.sym -o build/xadmaster.library

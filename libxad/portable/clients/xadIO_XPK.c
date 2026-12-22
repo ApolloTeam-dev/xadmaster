@@ -24,7 +24,7 @@
 
 #include "xadIO.h"
 
-#ifndef AMIGA
+#if !defined(AMIGA) || defined(XAD_NO_XPK)
 static xadINT32 xadIO_XPK(struct xadInOut *io, xadSTRPTR password)
 {
   return XADERR_NOTSUPPORTED;
