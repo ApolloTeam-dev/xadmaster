@@ -28,7 +28,8 @@ XPK     ?= -DXAD_NO_XPK
 LDFLAGS  = -noixemul $(CPU) -nostartfiles
 
 # libinit.o must come first: its first code is what a Shell would run.
-OBJS     = $(OUT)/libinit.o $(OUT)/all.o $(OUT)/clients.o $(OUT)/runtime.o
+OBJS     = $(OUT)/libinit.o $(OUT)/all.o $(OUT)/clients.o $(OUT)/runtime.o \
+           $(OUT)/lzma/LzmaDec.o $(OUT)/lzma/Aes.o $(OUT)/memcpy.o
 
 # The clients that are separate files in LIBS:xad. HA, MS-TNEF, TR-DOS, ar and
 # bzip are GPL: they stay out of the library.
