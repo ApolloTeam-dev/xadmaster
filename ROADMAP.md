@@ -6,7 +6,7 @@ Every step ends with a test on a V4 and a short report.
 |---|---|---|
 | 1 | Repository and test set: source with history, archives with checksums, what 12.1 does with each and how fast | done, `docs/baseline-12.1.md`; disk archives and more modules added in step 3 |
 | 2 | Library with GCC-6.50-Dev, no optimisation yet; known faults fixed; DOpusUltimate, ArcOpen and xadUnFile work as with 12.1 | works on a V4: 52 of 54 archives as 12.1, 2 better. |
-| 3 | All clients with source, and the tools; damaged archives give an error, not a crash | built, not yet run on a V4: 28 clients, 5 tools, 46 new test archives and 290 damaged ones; `docs/step3-clients.md` |
+| 3 | All clients with source, and the tools; damaged archives give an error, not a crash | done on a V4: 101 good archives as 12.1 or better, 790 damaged ones without a crash in our code; `docs/step3-clients.md` |
 | 4 | First beta, 13.1-beta, in ApolloSoftware | open |
 | 5 | New RAR and 7z clients | open |
 | 6 | Speed: 30% less time than 12.1 for zip, lha and lzx | open |
@@ -15,8 +15,11 @@ Every step ends with a test on a V4 and a short report.
 
 Notes for later steps:
 
-- Step 3: archive names that point outside the chosen drawer
+- Later: archive names that point outside the chosen drawer
   (`docs/morphos-13.6.md`) need a decision.
-- Step 3: tar cuts a long pax name at 100 characters, as in 12.1.
-- Step 6: Zip starts at 20.2 s against 18.2 s for 12.1, so it needs the most.
-  A likely cause is fixed in step 3, not yet measured.
+- Later: tar cuts a long pax name at 100 characters, as in 12.1.
+- Step 6 starts from zip 17.0 s (12.1: 19.4), lha 29.6 (33.8), lzx 10.3 (10.8).
+- Later: `LIBS:xad/ASCII` (BinHex) most likely writes past a buffer on damaged
+  files. No source: replace it, or keep it as it is with 12.1.
+- Later: run the overwrite check with more methods (`apollo/guard.h`).
+- Later: why TR-DOS warns about corrupt data on a good image.

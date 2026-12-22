@@ -42,3 +42,8 @@
 - Test 13 on a V4 without touching the disk: put it in a drawer in RAM: and
   place that drawer first in the LIBS: assign, then `avail flush`. A program
   with a `libs` drawer beside it loads from there first.
+- A test on DEV sees no crash by itself: its crash catcher is off. Use the
+  build with `EXTRA=-DXAD_GUARD OUT=build-guard`, which writes overwrites and
+  blocks still in use to `RAM:xadguard.log`. Never ship it.
+- A good archive says nothing about a decoder on damaged data: the CAB fault
+  was as old as the client.
