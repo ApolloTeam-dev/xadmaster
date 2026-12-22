@@ -171,7 +171,7 @@ ASM(LONG) Wrap_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   UBYTE buf[file_SIZEOF], is_v3;
   struct xadSkipInfo *slink = NULL,  *si;
   struct xadFileInfo *fi;
-  ULONG numfiles, offset, bytesread, offset_track;
+  ULONG numfiles, offset = 0, bytesread, offset_track;
   LONG err = XADERR_OK;
 
   struct TagItem nametags[] = {
