@@ -8,7 +8,7 @@ Every step ends with a test on a V4 and a short report.
 | 2 | Library with GCC-6.50-Dev, no optimisation yet; known faults fixed; DOpusUltimate, ArcOpen and xadUnFile work as with 12.1 | works on a V4: 52 of 54 archives as 12.1, 2 better. |
 | 3 | All clients with source, and the tools; damaged archives give an error, not a crash | done on a V4: 101 good archives as 12.1 or better, 790 damaged ones without a crash in our code; `docs/step3-clients.md` |
 | 5 | New RAR and 7z clients, before the first beta | works on a V4: RAR 3 to 5 and 7z, solid, encrypted, several parts; `docs/step5-rar-7z.md` |
-| 4 | First beta, 13.1-beta, in ApolloSoftware; after step 5 | open |
+| 4 | First beta, 13.1, in ApolloSoftware as part of DOpusUltimate 1.5-beta | published 22 December 2026; the way back is DOpusUltimate 1.4 and a restart |
 | 6 | Speed: 30% less time than 12.1 for zip, lha and lzx | open |
 | 7 | ISO9660 rewrite; LZMA, bzip2, Deflate64 and AES in Zip | open |
 | 8 | Release | open |
@@ -32,4 +32,6 @@ Notes for later steps:
 - Open: once, on 22 December 2026 at 16:25, the V4 (UniCorn, core 12900) did
   not start after a power cycle: a plain dark purple screen for 90 seconds.
   The next power cycle started normally, as did all others that day. Before
-  it, a test program hung in RAM:. The cause is not known.
+  it, a test program hung in RAM:. The cause is not known. At that moment SYS:
+  had no file of version 13, and the files of 12.1 were unchanged by checksum.
+  Two cold boots with the beta and with 12.1 on the disk were normal.
