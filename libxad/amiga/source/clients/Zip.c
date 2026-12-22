@@ -23,6 +23,7 @@
 */
 
 #include "xadClient.h"
+#include "fastbits.h"
 
 #ifndef XADMASTERVERSION
   #define XADMASTERVERSION 13
@@ -756,6 +757,9 @@ static const xadUINT32 DMS_mask_bits[25];
     if(++zd->eofcnt>8&&!zd->errcode)zd->errcode=XADERR_INPUT;c=0;}\
     b|=((xadUINT32)c)<<k;k+=8;}}
 #define ZIPDUMPBITS(n) {b>>=(n);k-=(n);}
+/* Fills the buffer up to at least 24 bits from p. The bits above k are the
+   next ones already; reading them again does not change them. */
+#define ZIPREFILL {b|=xadGet32I(p)<<k;p+=(31-k)>>3;k|=24;}
 
 static xadINT32 Ziphuft_free(struct ZipData *zd, struct Ziphuft *t)
 {
@@ -953,6 +957,100 @@ struct Ziphuft **t, xadINT32 *m)
   return y != 0 && g != 1;
 }
 
+/* Decodes as long as 32 bits can be read at once and a whole match fits in the
+   window. The rest, encrypted files and all errors are for the normal loop.
+   Returns 0: go on there, 1: bad data, 2: end of block. */
+XADINNERLOOP xadINT32 Zipinflate_fast(struct ZipData *zd, struct Ziphuft *tl,
+struct Ziphuft *td, xadUINT32 ml, xadUINT32 md)
+{
+  xadUINT32 b = zd->bb, k = zd->bk, e, n, d;
+  const xadUINT8 *p = zd->inpos, *pend = zd->inend - 16;
+  xadUINT8 *q = zd->Slide + zd->wp, *qend = zd->Slide + ZIPWSIZE - 32 - 258;
+  const xadUINT8 *s;
+  struct Ziphuft *t;
+  xadINT32 r = 0;
+
+  for(;;)
+  {
+    if(k < 15)
+    {
+      if(p > pend || q > qend)
+        break;
+      ZIPREFILL
+    }
+    t = tl + (b & ml);
+    if((e = t->e) > 16) /* the tables can be up to three deep */
+      do
+      {
+        if(e == 99)
+          return 1;
+        ZIPDUMPBITS(t->b)
+        t = t->v.t + (b & Zipmask[e-16]);
+      } while((e = t->e) > 16);
+    ZIPDUMPBITS(t->b)
+    if(e == 16)
+    {
+      *q++ = t->v.n;
+      continue;
+    }
+    if(e == 15)
+    {
+      r = 2;
+      break;
+    }
+
+    /* The match needs up to 33 more bits. There is room for them: p and q
+       were checked at the last refill, and are checked again below. */
+    if(k < 5)
+      ZIPREFILL
+    n = t->v.n + (b & Zipmask[e]);
+    ZIPDUMPBITS(e)
+    if(k < 15)
+      ZIPREFILL
+    t = td + (b & md);
+    if((e = t->e) > 16) /* the tables can be up to three deep */
+      do
+      {
+        if(e == 99)
+          return 1;
+        ZIPDUMPBITS(t->b)
+        t = t->v.t + (b & Zipmask[e-16]);
+      } while((e = t->e) > 16);
+    ZIPDUMPBITS(t->b)
+    if(k < e)
+      ZIPREFILL
+    d = t->v.n + (b & Zipmask[e]);
+    ZIPDUMPBITS(e)
+
+    s = q - d;
+    if(s < zd->Slide) /* starts at the end of the window */
+    {
+      s += ZIPWSIZE;
+      d = zd->Slide + ZIPWSIZE - s;
+      if(d < n)
+      {
+        n -= d;
+        do
+          *q++ = *s++;
+        while(--d);
+        s = zd->Slide;
+      }
+    }
+    do
+      *q++ = *s++;
+    while(--n);
+
+    if(p > pend || q > qend)
+      break;
+  }
+
+  zd->inpos = (xadUINT8 *) p;
+  zd->wp = q - zd->Slide;
+  zd->bb = b & ((1UL << k) - 1); /* the bits above are not counted yet */
+  zd->bk = k;
+  return r;
+}
+
 static xadINT32 Zipinflate_codes(struct ZipData *zd, struct Ziphuft *tl,
 struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
 {
@@ -974,6 +1072,19 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
   md = Zipmask[bd];
   while(!zd->errcode)           /* do until end of block */
   {
+    if(zd->inend - zd->inpos >= 16 && w <= ZIPWSIZE - 32 - 258 && !(zd->Flags & (1<<0)))
+    {
+      zd->bb = b;
+      zd->bk = k;
+      zd->wp = w;
+      if((e = Zipinflate_fast(zd, tl, td, ml, md)) == 1)
+        return 1;
+      b = zd->bb;
+      k = zd->bk;
+      w = zd->wp;
+      if(e)
+        break;
+    }
     ZIPNEEDBITS((xadUINT32)bl)
     if((e = (t = tl + ((xadUINT32)b & ml))->e) > 16)
       do
