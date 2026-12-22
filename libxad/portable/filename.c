@@ -707,7 +707,7 @@ FUNCxadGetFilename /* xadUINT32 buffersize, xadSTRPTR buffer,
     i = (psize && nsize) ? 1 : 0; /* slash indicator */
     while(buffersize && psize)
     {
-      *(buffer++) = (mask[(*path)>>3]&(1<<((*path)&3)) ? maskchar : *path);
+      *(buffer++) = (mask[(*path)>>3]&(1<<((*path)&7)) ? maskchar : *path);
       --buffersize; --psize; ++path;
     }
     if(buffersize && i)
@@ -716,7 +716,7 @@ FUNCxadGetFilename /* xadUINT32 buffersize, xadSTRPTR buffer,
     }
     while(buffersize && nsize)
     {
-      *(buffer++) = (mask[(*name)>>3]&(1<<((*name)&3)) ? maskchar : *name);
+      *(buffer++) = (mask[(*name)>>3]&(1<<((*name)&7)) ? maskchar : *name);
       --buffersize; --nsize; ++name;
     }
   }
