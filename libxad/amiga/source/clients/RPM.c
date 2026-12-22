@@ -144,6 +144,11 @@ XADGETINFO(RPM) {
   RPMSKIP(16 * EndGetM32(buffer) + EndGetM32(buffer+4));
 
 
+  /* an RPM in an RPM in an RPM... would take all the stack */
+  RPMREAD(buffer, 4);
+  if ((xadUINT32)EndGetM32(buffer) == 0xEDABEEDB) RPMERROR(DATAFORMAT)
+  RPMSKIP(-4);
+
   /* NOW GENERATE THE FILEINFO */
 
   filetags[0].ti_Data = namelen = strlen(fname) + 1;

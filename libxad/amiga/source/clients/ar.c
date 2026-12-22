@@ -154,6 +154,8 @@ ASM(LONG) ar_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   };
 
   while (1) {
+    if ((LONG) skiplen < 0) { err = XADERR_ILLEGALDATA; break; }
+
     /* normal exit-point - will we skip out of the file? */
     if ((ai->xai_InPos+skiplen) & 1) skiplen++; /* alignment */
     if ((ai->xai_InPos+skiplen+AR_HDRSIZE) >= ai->xai_InSize) break;
@@ -184,11 +186,15 @@ ASM(LONG) ar_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
       extnameslen = namelen = ar_readnum(hdr.ar_size, 10, 10);
       if (!namelen) { err = XADERR_DATAFORMAT; break; }
 
-      ext_names = xadAllocVec(namelen, 0);
+      if (namelen > ai->xai_InSize) { err = XADERR_ILLEGALDATA; break; }
+      if (ext_names) xadFreeObjectA((APTR) ext_names, NULL);
+      ext_names = xadAllocVec(namelen+1, 0);
       if (!ext_names) { err = XADERR_NOMEMORY; break; }
       if ((err = xadHookAccess(XADAC_READ, namelen, (APTR) ext_names, ai))) {
         break;
       }
+
+      ext_names[namelen] = '\0';
 
       /* turn newlines or slash-newlines to null bytes */
       for (namep = ext_names; namelen--; namep++) {

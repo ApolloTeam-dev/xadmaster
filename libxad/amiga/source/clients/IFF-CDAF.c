@@ -125,6 +125,8 @@ static xadINT32 DeShrink(struct xadInOut *io, xadUINT8 bits)
   struct xadMasterBase *xadMasterBase = io->xio_xadMasterBase;
   struct ShrinkBuf *sb;
 
+  if(bits > 20)
+    return XADERR_ILLEGALDATA;
   if((sb = (struct ShrinkBuf *) xadAllocVec(XADM sizeof(struct ShrinkBuf), XADMEMF_CLEAR)))
   {
     if((window = (xadSTRPTR) xadAllocVec(XADM 1<<(10+bits), XADMEMF_CLEAR)))
@@ -382,7 +384,7 @@ XADGETINFO(IFF_CDAF)
               }
               if(!err)
               {
-                if(a[0] != 0x424F4459)
+                if(a[0] != 0x424F4459 || (xadINT32) a[1] < 0)
                   err = XADERR_ILLEGALDATA;
                 else
                 {
@@ -647,7 +649,7 @@ XADGETINFO(SPack)
 
                   dat = buf2+12; /* pointer to current buffer pos */
 
-                  while(!err && dat < buf2+b2s)
+                  while(!err && dat+13 <= buf2+b2s)
                   {
                     if(!(err = xadHookTagAccess(XADM XADAC_READ, sizeof(struct SPackData), &sp, ai, XAD_USESKIPINFO,
                     XADTRUE, TAG_DONE)))
@@ -655,7 +657,7 @@ XADGETINFO(SPack)
                       xadUINT16 i;
 
                       i = EndGetM16(dat+6);
-                      if(sp.ID == 0x4649 && EndGetM16(dat+2) == 0x4649 &&
+                      if(dat+13+i <= buf2+b2s && sp.ID == 0x4649 && EndGetM16(dat+2) == 0x4649 &&
                       (sp.Num&0x7FFF) == EndGetM16(dat+4) && sp.UnCrSize == EndGetM32(dat+8+i))
                       {
                         dat += 8;

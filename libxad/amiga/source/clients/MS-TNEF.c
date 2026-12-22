@@ -127,6 +127,7 @@ ASM(LONG) TNEF_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
     SEEK(offset);
     READ(buffer, 9);
     tuplen = EndGetI32(&buffer[5]);
+    if ((LONG) tuplen < 0) ERROR(ILLEGALDATA);
     offset += tuplen + 11;
 
     if (buffer[0] == TNEF_ATTACH) {
@@ -136,7 +137,7 @@ ASM(LONG) TNEF_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         /* interpret this tuple as a set of MAPI properties */
         READ(buffer, 4);
         for (numprops = EndGetI32(&buffer[0]); numprops > 0; numprops--) {
-          ULONG name, size, firstsize, numvals;
+          ULONG name, size, firstsize = 0, numvals;
           READ(buffer, 4);
           name = EndGetI16(&buffer[2]);
           switch (EndGetI16(&buffer[0])) {
@@ -167,15 +168,17 @@ ASM(LONG) TNEF_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
               ULONG val_len;
               READ(buffer, 4);
               val_len = EndGetI32(&buffer[0]);
+              if (val_len > ai->xai_InSize) ERROR(ILLEGALDATA);
               if (size == 0) firstsize = val_len;
               val_len = (val_len + 3) & -4;
               size += val_len;
+              if (size > ai->xai_InSize) ERROR(ILLEGALDATA);
             }
             break;
           default:
             size = 0;
           }
-          if (name == MAPI_ATTACH_LONG_FILENAME) {
+          if (name == MAPI_ATTACH_LONG_FILENAME && firstsize) {
             /* a long filename! Overwrite the previous filename */
             size -= firstsize;
             if (fname) FREE(fname);
@@ -185,6 +188,7 @@ ASM(LONG) TNEF_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
             if (link == NULL) ERROR(DATAFORMAT);
             FREE(link->xfi_FileName);
             link->xfi_FileName = fname;
+            fname = NULL;
           }
           if (size) SKIP(size);
         }
@@ -209,8 +213,10 @@ ASM(LONG) TNEF_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
       case TNEF_ATTACHTITLE:
         if (tuplen) {
-          ALLOC(UBYTE *, fname, tuplen);
+          if (fname) { FREE(fname); fname = NULL; }
+          ALLOC(UBYTE *, fname, tuplen+1);
           READ(fname, tuplen);
+          fname[tuplen] = '\0';
           /* if an empty filename, get rid of it */
           if (fname[0] == '\0') { FREE(fname); fname = NULL; }
         }
@@ -277,6 +283,7 @@ ASM(LONG) TNEF_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 exit_handler:
   /* in case memory allocation fails for the filename */
   if (fi) FREE(fi);
+  if (fname) FREE(fname);
 
   if (err) {
     if (!ai->xai_FileInfo) return err;

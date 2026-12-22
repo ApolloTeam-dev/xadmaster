@@ -173,6 +173,11 @@ ASM(LONG) UMX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
     ERROR(ILLEGALDATA);
   }
 
+  /* a name takes 5 bytes at least, an import 7 */
+  if (name_count > ai->xai_InSize / 5 || import_count > ai->xai_InSize / 7) {
+    ERROR(ILLEGALDATA);
+  }
+
   /* allocate the name table */
   ALLOC(char **, names, name_count * sizeof(char *));
 
@@ -191,6 +196,7 @@ ASM(LONG) UMX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
     /* read 64 bytes, or up to 64 bytes if near the end of the file */
     avail = ai->xai_InSize - ai->xai_InPos;
     if (avail > 64) avail = 64;
+    if (avail == 0) ERROR(ILLEGALDATA);
     READ(buf, avail);
 
     /* go through all the bytes */
@@ -199,6 +205,9 @@ ASM(LONG) UMX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
       case STATE_NAMELEN:
         namelen = buf[i]; off = 0; state = STATE_NAMECHARS;
         ALLOC(char *, names[x], namelen+1);
+        if (namelen == 0) {
+          names[x][0] = '\0'; namelen = 4; state = STATE_NAMEFLAGS;
+        }
         break;
       case STATE_NAMECHARS:
         names[x][off++] = buf[i];
@@ -308,7 +317,7 @@ ASM(LONG) UMX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         break;
       }
       fi->xfi_Size = fi->xfi_CrunchSize = x;
-      fi->xfi_Flags = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD;
+      fi->xfi_Flags = XADFIF_SEEKDATAPOS | XADFIF_EXTRACTONBUILD | XADFIF_XADSTRFILENAME;
       fi->xfi_DataPos = ai->xai_InPos - 5 + off; /* after the compact index */
 
       /* join the object name and the first entry in the name table (for
@@ -318,6 +327,7 @@ ASM(LONG) UMX_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
       nametags[3].ti_Data = (ULONG) name;
       nametags[5].ti_Data = (ULONG) names[0];
       if (!(fi->xfi_FileName = xadConvertNameA(CHARSET_HOST, nametags))) {
+        xadFreeObjectA((APTR) fi, NULL);
         err = XADERR_NOMEMORY;
         break;
       }
