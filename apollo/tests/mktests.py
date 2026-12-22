@@ -4,6 +4,7 @@ seed), so every archive has a reference: SHA-256 of what must come out.
 Writes OUTDIR/set3 (whole archives), OUTDIR/dmg3 (five damaged copies of most of
 them), OUTDIR/manifest3.json and dmg3.json. SAMPLES: a drawer with more archives
 to damage. Runs on a Mac or Linux with Python 3 and compress."""
+# Kinds in the manifest: file = xadUnFile, image = xadUnFile DISKIMAGE, disk = xadUnDisk.
 import sys,os,struct,zlib,json,hashlib,random,subprocess,shutil
 B=os.path.join(sys.argv[1],''); SAMPLES=sys.argv[2] if len(sys.argv)>2 else None; S=B+'set3/'; DM=B+'dmg3/'
 for d in (S,DM): shutil.rmtree(d,True); os.makedirs(d)
@@ -22,6 +23,10 @@ for i in range(256):
     T21.append(k)
 def crc21(b,c=0):
     for x in b: c=T21[(c>>8)^x]^((c<<8)&0xffff)
+    return c
+def crcolaf(b): # CompDisk's own order: the byte goes in at the bottom
+    c=0
+    for x in b: c=T21[c>>8]^((c<<8)&0xffff)^x
     return c
 TA=[]
 for i in range(256): TA.append(crcarc(bytes([i])))
@@ -94,7 +99,7 @@ big=bytes(R.getrandbits(8) for _ in range(60000))+text*3
 DF={'text.txt':text,'random.bin':rnd,'runs.bin':runs,'Sub/deep.txt':b'deep\n','Sub/In ner/x y.txt':b'xy\n'*50,'big.bin':big,'empty':b''}
 FF,used=adf(DF,True,b'Test13'); OF,_=adf(DF,False,b'Test13O')
 h=lambda f:{k:sha(v) for k,v in f.items()}
-add('ffs.adf',FF,'file','(library) Amiga file system',h(DF)); add('ofs.adf',OF,'file','(library) Amiga file system',h(DF))
+add('ffs.adf',FF,'image','(library) Amiga file system',h(DF)); add('ofs.adf',OF,'image','(library) Amiga file system',h(DF))
 def fat():
     F={'TEXT.TXT':text,'RANDOM.BIN':rnd,'RUNS.BIN':runs}; spt,tot=9,1440
     bs=bytearray(512); bs[0:11]=b'\xeb\x3c\x90MSDOS5.0'; struct.pack_into('<HBHBHHBHHHI',bs,11,512,2,1,2,112,tot,0xF9,3,spt,2,0); bs[38]=0x29; bs[43:62]=b'TEST13     FAT12   '; bs[510:]=b'\x55\xaa'
@@ -106,7 +111,7 @@ def fat():
     for i in range(0,len(ft),2): a,b=ft[i],ft[i+1]; fb+=bytes([a&255,(a>>8)|((b&15)<<4),b>>4])
     fb=bytes(fb[:1536]).ljust(1536,b'\0')
     return (bytes(bs)+fb*2+root.ljust(112*32,b'\0')+data).ljust(tot*512,b'\0'),F
-AT,AF=fat(); add('fat12.img',AT,'file','(library) FAT file system',h(AF))
+AT,AF=fat(); add('fat12.img',AT,'image','(library) FAT file system',h(AF))
 cyl=[FF[i*11264:(i+1)*11264] for i in range(80)]; trk=[FF[i*5632:(i+1)*5632] for i in range(160)]
 def enc90dms(b):
     o=bytearray()
@@ -173,7 +178,7 @@ def compdisk(pack):
     for i,c in enumerate(cyl):
         p=lzw(c,12) if pack else b''
         if len(p)>=11264: p=b''
-        o+=L(len(p))+W(crc21(c))+(p or c)
+        o+=L(len(p))+W(crcolaf(c))+(p or c)
     return o
 adddisk('stored.compdisk',compdisk(0),'AMPK (CompDisk)',FF); adddisk('lzw.compdisk',compdisk(1),'AMPK (CompDisk)',FF)
 def enc90arc(b):
@@ -204,7 +209,7 @@ for i,(n,d) in enumerate((('test',text[:5000]),('data',rnd[:700]))):
     k=-(-len(d)//256); e=n.ljust(8).encode()+b'C'+w(0x8000,len(d))+bytes([k,pos%16,pos//16]); im[i*16:i*16+16]=e; im[pos*256:pos*256+len(d)]=d
     hb=bytearray(e[:13])+b'\0'+bytes([k]); c=sum(x*257+j for j,x in enumerate(hb))&0xffff; tf.append((n.ljust(8)+'.!C',bytes(hb)+w(c)+bytes(im[pos*256:(pos+k)*256]))); pos+=k
 im[2048+225]=pos%16; im[2048+226]=pos//16; im[2048+227]=0x16; im[2048+228]=2; struct.pack_into('<H',im,2048+229,2560-pos); im[2048+231]=0x10
-add('two.trd',bytes(im),'file','TR-DOS',h(dict(tf)))
+add('two.trd',bytes(im),'image','TR-DOS',h(dict(tf)))
 # ---------------------------------------------------------------- file archives
 def arc(m):
     o=b''
@@ -267,7 +272,7 @@ def ddar():
         x=bytearray(124); x[:4]=b'DDAR'; x[8]=len(n); x[9:9+len(n)]=n.encode(); struct.pack_into('>IIII',x,74,len(d),0,0xE7000000,0xE7000000); x[90:98]=b'TEXTttxt'; x[98]=0x20 if st else 0; struct.pack_into('>H',x,118,sum(d)&0xffff); struct.pack_into('>H',x,122,crc21(x[:122])); o+=bytes(x)
         if st: o+=d
         else:
-            p=b'\1'+bytes(15)+enc8182(d); y=bytearray(84); y[:4]=b'\xab\xcd\0\x54'; struct.pack_into('>IIIIBB',y,4,len(d),len(p),0,0,8,0); y[32:40]=b'TEXTttxt'; struct.pack_into('>H',y,48,crcarc(d)); struct.pack_into('>H',y,82,crc21(y[:82])); o+=bytes(y)+p
+            p=b'\1'+bytes(15)+enc8182(d); y=bytearray(84); y[:4]=b'\xab\xcd\0\x54'; struct.pack_into('>IIIIBB',y,4,len(d),len(p),0,0,8,0); y[32:40]=b'TEXTttxt'; struct.pack_into('>H',y,48,crcarc(d)); struct.pack_into('>H',y,82,crc21(y[:82])); o+=bytes(y)+p+bytes(84) # the client looks 84 bytes further on; no real sample to check that
     return o
 add('rle.ddar',ddar(),'file','DiskDoubler 1',h(FI))
 def cpt():
@@ -276,7 +281,7 @@ def cpt():
         p=enc8182(d); ix+=bytes([len(n)])+n.encode()+b'\x01'+L(8+len(dat))+b'TEXTttxt'+L(0xE7000000,0xE7000000)+W(0)+L(zlib.crc32(d)^0xffffffff)+W(0)+L(0,len(d),0,len(p)); dat+=p
     ix=W(len(FI))+b'\0'+ix
     return b'\x01\x01'+W(0)+L(8+len(dat))+dat+L(zlib.crc32(ix)^0xffffffff)+ix
-add('rle.cpt',cpt(),'file','DiskDoubler (Compactor)',h(FI))
+add('rle.cpt',cpt(),'image','DiskDoubler (Compactor)',h(FI))
 def ar(gnu):
     F=dict(FI); F['a-long-name-for-ar-tests.txt']=b'long\n'; o=b'!<arch>\n'; names=b''
     if gnu:
