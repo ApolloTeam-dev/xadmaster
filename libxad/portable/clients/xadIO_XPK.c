@@ -34,12 +34,12 @@ static xadINT32 xadIO_XPK(struct xadInOut *io, xadSTRPTR password)
 #include <proto/xpkmaster.h>
 #include <proto/xadmaster.h>
 #include <proto/exec.h>
-extern struct ExecBase *SysBase;
 
 static xadINT32 xadIO_XPK(struct xadInOut *io, xadSTRPTR password)
 {
   xadINT32 err;
   struct xadMasterBase *xadMasterBase = io->xio_xadMasterBase;
+  struct ExecBase *SysBase = xadMasterBase->xmb_SysBase;
   struct Library *XpkBase;
   struct XpkFib xfib;
   xadUINT8 head[8] = {0}, *mem, *mem2;
@@ -55,6 +55,8 @@ static xadINT32 xadIO_XPK(struct xadInOut *io, xadSTRPTR password)
   if(EndGetM32(head) == 0x58504B46 && !io->xio_Error)
   {
     i = EndGetM32(head+4)+8;
+    if(i < 8+28 || i-8 > io->xio_InSize) /* more than the archive holds */
+      return XADERR_ILLEGALDATA;
     if((XpkBase = OpenLibrary("xpkmaster.library", 4)))
     {
       #ifdef __amigaos4__
@@ -77,7 +79,7 @@ static xadINT32 xadIO_XPK(struct xadInOut *io, xadSTRPTR password)
   s, i, io->xio_Error);
 #endif
         if(!(io->xio_Error) && (XpkExamineTags(&xfib, XPK_InBuf, mem,
-        XPK_InLen, i, TAG_DONE)) == 0)
+        XPK_InLen, i, TAG_DONE)) == 0 && xfib.xf_ULen <= 0x7FFFFFFF)
         {
           if((mem2 = (xadSTRPTR) xadAllocVec(XADM xfib.xf_ULen+XPK_MARGIN,
           XADMEMF_PUBLIC|XADMEMF_CLEAR)))
