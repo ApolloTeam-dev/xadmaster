@@ -9,7 +9,7 @@ Every step ends with a test on a V4 and a short report.
 | 3 | All clients with source, and the tools; damaged archives give an error, not a crash | done on a V4: 101 good archives as 12.1 or better, 790 damaged ones without a crash in our code; `docs/step3-clients.md` |
 | 5 | New RAR and 7z clients, before the first beta | works on a V4: RAR 3 to 5 and 7z, solid, encrypted, several parts; `docs/step5-rar-7z.md` |
 | 4 | First beta, 13.1, in ApolloSoftware as part of DOpusUltimate | tested on a V4 as DOpusUltimate 1.5-beta, which was withdrawn on 22 December 2026; it goes out with 1.6. The way back is DOpusUltimate 1.4 and a restart |
-| 6 | Speed: 30% less time than 12.1 for zip, lha and lzx | open |
+| 6 | Speed: 30% less time than 12.1 for zip, lha and lzx | zip 56% and lha 63% less, lzx 23%; encrypted 7z opens in half the time; `docs/step6-speed.md` |
 | 7 | ISO9660 rewrite; LZMA, bzip2, Deflate64 and AES in Zip | open |
 | 8 | Release | open |
 
@@ -18,9 +18,8 @@ Notes for later steps:
 - Later: archive names that point outside the chosen drawer
   (`docs/morphos-13.6.md`) need a decision.
 - Later: tar cuts a long pax name at 100 characters, as in 12.1.
-- Step 6 starts from zip 17.0 s (12.1: 19.4), lha 29.6 (33.8), lzx 10.3 (10.8).
-- Step 6, 7z: PPMd takes 9 s for 0.6 MB, and opening an encrypted archive
-  about 8 s.
+- Later: on AmigaOS 7zz stores local time as UTC. Repair 7zz, or set the time
+  zone and accept the difference (`docs/step6-speed.md`).
 - Later: test packed RAR 1.5 and 2 archives; there was none at hand.
 - Later: self-extracting RAR and 7z archives.
 - Later: `LIBS:xad/ASCII` (BinHex) most likely writes past a buffer on damaged
