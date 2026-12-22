@@ -2193,7 +2193,8 @@ XADGETINFO(CAB) {
       nametags[1].ti_Data = (xadUINT32) (namep - namebuf);
       nametags[2].ti_Data = (xadUINT32) namebuf;
       fi->xfi_FileName = xadConvertNameA(XADM CHARSET_HOST, nametags);
-      if (!fi->xfi_FileName) ERROR(NOMEMORY);
+      if (!fi->xfi_FileName) { FREE(fi); ERROR(NOMEMORY); }
+      fi->xfi_Flags = XADFIF_XADSTRFILENAME;
 
       prottags[0].ti_Data = GETWORD(cffile_Attribs);
       prottags[1].ti_Data = (xadUINT32) &fi->xfi_Protection;
@@ -2257,7 +2258,8 @@ XADGETINFO(CAB) {
 
                 /* free the fileinfo kept for testing if last occurance */
                 if (x == cffileCONTINUED_FROM_PREV) {
-                  FREE(predfol->contfile);
+                  FREE(cfi->xfi_FileName);
+                  FREE(cfi);
                   predfol->contfile = NULL;
                 }
 
@@ -2305,7 +2307,7 @@ XADGETINFO(CAB) {
       /* if there's no folder, skip this file */
       if (!fi->xfi_PrivateInfo) {
         /* but only free it if never used again */
-        if (fi != lastfol->contfile) FREE(fi);
+        if (fi != lastfol->contfile) { FREE(fi->xfi_FileName); FREE(fi); }
         continue;
       }
       else {
@@ -2342,13 +2344,14 @@ exit_handler:
   for (; fol; fol=fol->next) {
     if (fol->contfile) {
       TAINT("incomplete folder merge");
+      FREE(fol->contfile->xfi_FileName);
       FREE(fol->contfile);
     }
   }
 
   /* fill in group crunched sizes */
   for (fi = ai->xai_FileInfo; fi; fi = fi->xfi_Next) {
-    fi->xfi_Flags = XADFIF_GROUPED;
+    fi->xfi_Flags |= XADFIF_GROUPED;
     if (!fi->xfi_Next || (CABFILEFOL(fi) != CABFILEFOL(fi->xfi_Next))) {
       fi->xfi_Flags |= XADFIF_ENDOFGROUP;
       fi->xfi_GroupCrSize = CABFILEFOL(fi)->comp_size;
