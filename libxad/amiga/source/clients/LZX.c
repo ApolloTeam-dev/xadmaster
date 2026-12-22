@@ -23,6 +23,7 @@
 */
 
 #include "xadClient.h"
+#include "fastbits.h"
 
 #ifndef XADMASTERVERSION
   #define XADMASTERVERSION      10
@@ -665,52 +666,50 @@ static xadINT32 LZX_read_literal_table(struct LZXDecrData *decr)
 /* Fill up the decrunch buffer. Needs lots of overrun for both destination */
 /* and source buffers. Most of the time is spent in this routine so it's  */
 /* pretty damn optimized. */
-static void LZXdecrunch(struct LZXDecrData *decr)
+
+/* The input is a row of 16 bit words, most significant byte first; their bits
+   are used from the lowest up. shift counts the bits beyond the 16 that are
+   always there. */
+#define LZXDROPBITS(n) {control >>= (n); \
+  if((shift -= (n)) < 0) {shift += 16; control += xadGet16M(source) << shift; source += 2;}}
+
+XADINNERLOOP void LZXdecrunch(struct LZXDecrData *decr)
 {
- register xadUINT32 control;
- register xadINT32 shift;
- xadUINT32 temp; /* could be a register */
- xadUINT32 symbol, count;
- xadUINT8 *string, *source, *destination;
+ xadUINT32 control;
+ xadINT32 shift;
+ xadUINT32 temp, symbol, count, last_offset;
+ const xadUINT8 *string, *source;
+ xadUINT8 *destination;
 
  control = decr->control;
  shift = decr->shift;
  source = decr->source;
  destination = decr->destination;
+ last_offset = decr->last_offset;
 
  do
  {
   if((symbol = decr->literal_table[control & 4095]) >= 768)
   {
-   control >>= 12;
-   if((shift -= 12) < 0)
-   {
-    shift += 16;
-    control += *source++ << (8 + shift);
-    control += *source++ << shift;
-   }
+   LZXDROPBITS(12)
+   temp = 0;
    do /* literal is longer than 12 bits */
    {
     symbol = decr->literal_table[(control & 1) + (symbol << 1)];
-    if(!shift--)
-    {
-     shift += 16;
-     control += *source++ << 24;
-     control += *source++ << 16;
-    }
     control >>= 1;
+    ++temp;
    } while(symbol >= 768);
+   if((shift -= temp) < 0)
+   {
+    shift += 16;
+    control += xadGet16M(source) << shift;
+    source += 2;
+   }
   }
   else
   {
    temp = decr->literal_len[symbol];
-   control >>= temp;
-   if((shift -= temp) < 0)
-   {
-    shift += 16;
-    control += *source++ << (8 + shift);
-    control += *source++ << shift;
-   }
+   LZXDROPBITS(temp)
   }
   if(symbol < 256)
   {
@@ -725,42 +724,25 @@ static void LZXdecrunch(struct LZXDecrData *decr)
    {
     temp -= 3;
     count += ((control & LZXmask_bits[temp]) << 3);
-    control >>= temp;
-    if((shift -= temp) < 0)
-    {
-     shift += 16;
-     control += *source++ << (8 + shift);
-     control += *source++ << shift;
-    }
+    LZXDROPBITS(temp)
     count += (temp = decr->offset_table[control & 127]);
     temp = decr->offset_len[temp];
    }
    else
    {
     count += control & LZXmask_bits[temp];
-    if(!count) count = decr->last_offset;
+    if(!count) count = last_offset;
    }
-   control >>= temp;
-   if((shift -= temp) < 0)
-   {
-    shift += 16;
-    control += *source++ << (8 + shift);
-    control += *source++ << shift;
-   }
-   decr->last_offset = count;
+   LZXDROPBITS(temp)
+   last_offset = count;
 
    count = LZXtable_two[temp = (symbol >> 5) & 15] + 3;
    temp = LZXtable_one[temp];
    count += (control & LZXmask_bits[temp]);
-   control >>= temp;
-   if((shift -= temp) < 0)
-   {
-    shift += 16;
-    control += *source++ << (8 + shift);
-    control += *source++ << shift;
-   }
-   string = (decr->decrunch_buffer + decr->last_offset < destination) ?
-            destination - decr->last_offset : destination + 65536 - decr->last_offset;
+   LZXDROPBITS(temp)
+   string = destination - last_offset;
+   if(string <= decr->decrunch_buffer)
+    string += 65536;
    do
    {
     *destination++ = *string++;
@@ -770,8 +752,9 @@ static void LZXdecrunch(struct LZXDecrData *decr)
 
  decr->control = control;
  decr->shift = shift;
- decr->source = source;
+ decr->source = (xadUINT8 *) source;
  decr->destination = destination;
+ decr->last_offset = last_offset;
 }
 
 /* ---------------------------------------------------------------------- */
