@@ -117,7 +117,7 @@ static int DImp_explode(UBYTE *buf, UBYTE *table, ULONG inlen, ULONG outlen) {
   }
 
   while (1) {
-    if (outp-litlen < buf) return 0;
+    if (litlen > (ULONG)(outp-buf)) return 0;
     while (litlen--) *--outp = *--inp;
 
     /* main exit point - after the literal copy */
@@ -215,6 +215,8 @@ ASM(LONG) SAVEDS DImp_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   /* read "DIMP" and info table length */
   READ(buffer, 8);
   infolen = EndGetM32(buffer+4);
+  /* the SFX client gets here without DImp_RecogData */
+  if (infolen <= 4 || infolen > dinf_SIZEOF) ERROR(ILLEGALDATA);
 
   /* allocate and read info table */
   ALLOC(UBYTE *, info, dinf_SIZEOF);
@@ -241,6 +243,7 @@ ASM(LONG) SAVEDS DImp_GetInfo(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   di->xdi_DataPos = ai->xai_InPos + textplen;
 
   if (textulen) {
+    if (textplen > textulen || textplen < 5) ERROR(ILLEGALDATA);
     ALLOCOBJ(struct xadTextInfo *, ti, XADOBJ_TEXTINFO, NULL);
     ALLOC(UBYTE *, text, (ti->xti_Size = textulen)+1);
     di->xdi_TextInfo = ti;

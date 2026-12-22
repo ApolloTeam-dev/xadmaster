@@ -236,7 +236,7 @@ ASM(LONG) ZAP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
       /* read (possibly crunched) block into block buffer */
       READLONG(crlen);
-      if (crlen > ZAP_BLOCKSIZE) ERROR(INPUT);
+      if (crlen > ZAP_BLOCKSIZE || crlen < 8) ERROR(INPUT);
       READ(zs->data, crlen);
 
       /* if the block is crunched */
@@ -244,6 +244,7 @@ ASM(LONG) ZAP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         /* decrunch it to temp buffer */
         if (EndGetM32(zs->data+crlen-4) > ZAP_BLOCKSIZE) ERROR(OUTPUT);
         if ((err = ZAP_decrunch(zs->data, zs->temp, crlen))) goto exit_handler;
+        if (EndGetM32(zs->temp+4) > ZAP_BLOCKSIZE) ERROR(OUTPUT);
 
         /* un-RLE back to block buffer */
         ZAP_rledecode(zs->temp, zs->data);

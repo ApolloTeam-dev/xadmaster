@@ -1876,7 +1876,8 @@ static xadUINT16 MakeOlafCRC(xadUINT8 *Mem, xadINT32 Size)
 XADUNARCHIVE(CompDisk)
 {
   xadINT32 i, j, err = 0;
-  xadSTRPTR buf, buf2, dat[6]; /* dat == xadUINT32 compsize, xadUINT16 crc16 */
+  xadSTRPTR buf, buf2;
+  xadUINT8 dat[6]; /* dat == xadUINT32 compsize, xadUINT16 crc16 */
 
   if((buf = (xadSTRPTR) xadAllocVec(XADM 512*22*2, XADMEMF_PUBLIC))) /* 2 buffers */
   {
@@ -1900,7 +1901,9 @@ XADUNARCHIVE(CompDisk)
           err = xadHookAccess(XADM XADAC_READ, 512*22, buf, ai);
         else
         {
-          if(!(err = xadHookAccess(XADM XADAC_READ, j, buf2, ai)))
+          if(j < 0 || j > 512*22)
+            err = XADERR_ILLEGALDATA;
+          else if(!(err = xadHookAccess(XADM XADAC_READ, j, buf2, ai)))
           {
             struct xadInOut *io;
 
@@ -3019,7 +3022,7 @@ XADUNARCHIVE(Warp)
 {
   xadUINT32 i, j;
   xadINT32 err = 0;
-  xadUINT8 dat[34];
+  xadUINT8 dat[26];
   struct xadInOut *io;
   xadSTRPTR inbuf, outbuf;
 
@@ -3028,7 +3031,7 @@ XADUNARCHIVE(Warp)
   {
     for(j = 0; !err && j < 2; ++j)
     {
-      if(!(err = xadHookAccess(XADM XADAC_READ, 34, dat, ai)))
+      if(!(err = xadHookAccess(XADM XADAC_READ, 26, dat, ai)))
         err = xadHookAccess(XADM XADAC_INPUTSEEK, EndGetM32(dat+22), 0, ai);
     }
   }
@@ -3043,7 +3046,9 @@ XADUNARCHIVE(Warp)
       {
         if(!(err = xadHookAccess(XADM XADAC_READ, 26, dat, ai)))
         {
-          if((io = xadIOAlloc(XADIOF_NOCRC32|XADIOF_NOCRC16, ai, xadMasterBase)))
+          if(EndGetM32(dat+22) > (512+16)*11)
+            err = XADERR_ILLEGALDATA;
+          else if((io = xadIOAlloc(XADIOF_NOCRC32|XADIOF_NOCRC16, ai, xadMasterBase)))
           {
             if(dat[19])
               io->xio_PutFunc = xadIOPutFuncRLE90;

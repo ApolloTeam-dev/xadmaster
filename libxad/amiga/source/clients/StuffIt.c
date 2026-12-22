@@ -239,7 +239,8 @@ default: DebugFileSearched(ai, "File has unknown identifier.");
             nsize = sithdr[SITFH_FNAMESIZE];
           if(sithdr[SITFH_COMPRMETHOD] == SITefolder || sithdr[SITFH_COMPDMETHOD] == SITefolder)
           {
-            ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
+            if(ldir) /* one end too many */
+              ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
           }
           else if(sithdr[SITFH_COMPRMETHOD] == SITsfolder || sithdr[SITFH_COMPDMETHOD] == SITsfolder)
           {
@@ -2190,13 +2191,15 @@ XADGETINFO(SIT5)
           {
             if((buffer[SIT5FH_FLAGS] & SIT5FLAGS_DIRECTORY) && EndGetM32(buffer+SIT5FH_DATASIZE) == 0xFFFFFFFF)
             {
-              ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
+              if(ldir) /* one end too many */
+                ldir = (struct xadFileInfo *) ldir->xfi_PrivateInfo;
             }
             else
             {
               i = EndGetM16(buffer+SIT5FH_HEADERSIZE);
               j = buffer[SIT5FH_VERSION] == 1 ? 36 : 32;
-              if(EndGetM32(buffer+SIT5FH_ID) != SIT5_ID || i + j > 2048-14)
+              if(EndGetM32(buffer+SIT5FH_ID) != SIT5_ID || i + j > 2048-14 || i + j < 48
+              || SIT5FH_FILENAME + EndGetM16(buffer+SIT5FH_FILENAMESIZE) > i)
                 err = XADERR_DATAFORMAT;
               else if(!(err =  xadHookAccess(XADM XADAC_READ, i+j-48, buffer+48, ai)))
               {

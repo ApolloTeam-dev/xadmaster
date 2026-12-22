@@ -274,6 +274,7 @@ ASM(LONG) COP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
   cylsize = di->xdi_CylSectors * di->xdi_SectorSize;
   start  = (ai->xai_LowCyl - di->xdi_LowCyl) * cylsize;
   length = (ai->xai_HighCyl + 1 - ai->xai_LowCyl) * cylsize;
+  if (!cylsize) return XADERR_ILLEGALDATA;
 
   if ((err = xadHookAccess(XADAC_INPUTSEEK, 8 - ai->xai_InPos, NULL, ai)) ||
       (err = xadHookAccess(XADAC_READ, 4, buffer, ai))) return err;
@@ -296,7 +297,12 @@ ASM(LONG) COP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
     /* should we be writing data from this block? */
     if (start < (offset + blklen)) {
       /* calculate amount required to be output */
-      length -= (outlen = (blklen > length) ? length : blklen);
+      /* the wanted part can start in the middle of a block */
+      ULONG skip = start - offset;
+      outlen = blklen - skip;
+      if (outlen > length) outlen = length;
+      length -= outlen;
+      start  += outlen;
 
       /* read (and decrunch) the block */
       if (xpk_mode && (crlen != blklen)) {
@@ -307,7 +313,7 @@ ASM(LONG) COP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
         case 0x73636E31: /* scn1 */
           /* allocate memory for input and output buffer */
           inbuf  = (UBYTE *) xadAllocVec(crlen,      0);
-          outbuf = (UBYTE *) xadAllocVec(blklen+16,  0); /* scf1 safety */
+          outbuf = (UBYTE *) xadAllocVec(blklen+64,  0); /* scf1 safety */
           if (!inbuf || !outbuf) { err = XADERR_NOMEMORY; break; }
 
           /* read crunched data into input buffer */
@@ -335,14 +341,15 @@ ASM(LONG) COP_UnArchive(REG(a0, struct xadArchiveInfo *ai), XADBASE) {
 
         /* write decrunched data to disk */
         if (!err) err = xadHookAccess(XADAC_WRITE, outlen,
-                                      &outbuf[start - offset], ai);
+                                      &outbuf[skip], ai);
           
 
         if (inbuf) { xadFreeObjectA((APTR) inbuf,  NULL); inbuf  = NULL; }
         xadFreeObjectA((APTR) outbuf, NULL); outbuf = NULL;
       }
       else {
-        err = xadHookAccess(XADAC_COPY, outlen, NULL, ai);
+        if (skip) err = xadHookAccess(XADAC_INPUTSEEK, skip, NULL, ai);
+        if (!err) err = xadHookAccess(XADAC_COPY, outlen, NULL, ai);
       }
      if (err) break;
     }
