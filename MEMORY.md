@@ -29,3 +29,9 @@
   opens, and `sprintf` pulls in stdio. `apollo/runtime.c` has replacements.
 - The XPK developer headers are not in ApolloCrossDev. Without them the
   library refuses XPK-packed data (`XAD_NO_XPK`).
+- Zip borrows the mask table of DMS when `XADMASTERFILE` is defined, and AMPK
+  borrows two tables the same way. With DMS in its own file the borrowed table
+  is silently all zeros. Check this for every client that is built in or out.
+- Test 13 on a V4 without touching the disk: put it in a drawer in RAM: and
+  place that drawer first in the LIBS: assign, then `avail flush`. A program
+  with a `libs` drawer beside it loads from there first.
