@@ -23,5 +23,5 @@ Notes for later steps:
   files. No source: replace it, or keep it as it is with 12.1,
   which stops the V4 on the same file.
 - Later: run the overwrite check with more methods (`apollo/guard.h`).
-- Repaired in step 5, still to be run on a V4: the TR-DOS warning. The
+- Repaired in step 5 and tested: the TR-DOS warning. The
   Compactor client looked at the image first and left its error mark behind.
