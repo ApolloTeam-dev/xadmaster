@@ -175,17 +175,21 @@ static void xadIOChecksum(struct xadInOut *io, xadUINT32 size)
 
 struct AMPK1Data {
   xadUINT8      datfield[0x1000];
-  xadUINT16     Var7[314];      /* This separation mostly is a result */
-  xadUINT16     Var8[314];      /* of reassembling and not a real need */
-  xadUINT16     Var9[1];
-  xadUINT16     Var10[314];
-  xadUINT16     Var11[1];
-  xadUINT16     Var12[314];
-  xadUINT16     Var13[1];
-  xadUINT16     Var14[1];
-  xadUINT16     Var15[4095];
-  xadUINT16     Var16[1];
+  xadUINT16     Var[5356];
 };
+
+/* The decoder indexes from one part into the next, so the parts are offsets
+   in one array: with separate arrays the compiler may assume that never
+   happens. */
+#define AMPK1_VAR7         0
+#define AMPK1_VAR8         314
+#define AMPK1_VAR9         628
+#define AMPK1_VAR10        629
+#define AMPK1_VAR11        943
+#define AMPK1_VAR12        944
+#define AMPK1_VAR13        1258
+#define AMPK1_VAR14        1259
+#define AMPK1_VAR15        1260
 
 static xadINT32 DecrAMPK1(struct xadInOut *io)
 {
@@ -201,32 +205,32 @@ static xadINT32 DecrAMPK1(struct xadInOut *io)
 
   for(i = 314; i; --i)
   {
-    dat->Var7[i-1] = i;
-    dat->Var8[i] = i-1;
-    dat->Var10[i] = 1;
-    dat->Var11[i] = dat->Var12[i] + dat->Var10[i];
+    dat->Var[AMPK1_VAR7+i-1] = i;
+    dat->Var[AMPK1_VAR8+i] = i-1;
+    dat->Var[AMPK1_VAR10+i] = 1;
+    dat->Var[AMPK1_VAR11+i] = dat->Var[AMPK1_VAR12+i] + dat->Var[AMPK1_VAR10+i];
   }
   for(i = 0x1000; i; --i)
-    dat->Var13[i] = dat->Var14[i] + (10000 / (i + 200));
+    dat->Var[AMPK1_VAR13+i] = dat->Var[AMPK1_VAR14+i] + (10000 / (i + 200));
 
   memset(dat->datfield, ' ', k);
 
   while(!(io->xio_Flags & (XADIOF_LASTOUTBYTE|XADIOF_ERROR)))
   {
     i = w - u;
-    r = ((dat->Var12[0] * (v - u + 1))-1)/i;
+    r = ((dat->Var[AMPK1_VAR12+0] * (v - u + 1))-1)/i;
     j = 1;
     s = 314;
     while(j < s)
     {
       t = (s + j)>>1;
-      if(dat->Var12[t] > r)
+      if(dat->Var[AMPK1_VAR12+t] > r)
         j = ++t;
       else
         s = t;
     } /* returns j */
-    w = ((dat->Var11[j] * i) / dat->Var12[0]) + u;
-    u += (i * dat->Var12[j]) / dat->Var12[0];
+    w = ((dat->Var[AMPK1_VAR11+j] * i) / dat->Var[AMPK1_VAR12+0]) + u;
+    u += (i * dat->Var[AMPK1_VAR12+j]) / dat->Var[AMPK1_VAR12+0];
 
     for(;;)
     {
@@ -245,35 +249,35 @@ static xadINT32 DecrAMPK1(struct xadInOut *io)
       v = (v<<1) + xadIOGetBitsHigh(io, 1);
     }
 
-    i = dat->Var8[j];
-    if(dat->Var12[0] >= 0x7FFF)
+    i = dat->Var[AMPK1_VAR8+j];
+    if(dat->Var[AMPK1_VAR12+0] >= 0x7FFF)
     {
       s = 0;
       for(r = 314; r; --r)
       {
-        dat->Var12[r] = s;
-        dat->Var10[r] = (dat->Var10[r] + 1)>>1;
-        s += dat->Var10[r];
+        dat->Var[AMPK1_VAR12+r] = s;
+        dat->Var[AMPK1_VAR10+r] = (dat->Var[AMPK1_VAR10+r] + 1)>>1;
+        s += dat->Var[AMPK1_VAR10+r];
       }
-      dat->Var12[0] = s;
+      dat->Var[AMPK1_VAR12+0] = s;
     }
 
-    for(r = j; dat->Var10[r] == dat->Var9[r]; --r)
+    for(r = j; dat->Var[AMPK1_VAR10+r] == dat->Var[AMPK1_VAR9+r]; --r)
       ;
 
     if(r < j)
     {
-      s = dat->Var8[r];
-      t = dat->Var8[j];
-      dat->Var8[r] = t;
-      dat->Var8[j] = s;
-      dat->Var7[s] = j;
-      dat->Var7[t] = r;
+      s = dat->Var[AMPK1_VAR8+r];
+      t = dat->Var[AMPK1_VAR8+j];
+      dat->Var[AMPK1_VAR8+r] = t;
+      dat->Var[AMPK1_VAR8+j] = s;
+      dat->Var[AMPK1_VAR7+s] = j;
+      dat->Var[AMPK1_VAR7+t] = r;
     }
-    ++dat->Var10[r];
+    ++dat->Var[AMPK1_VAR10+r];
 
     while(r--)
-      ++dat->Var12[r];
+      ++dat->Var[AMPK1_VAR12+r];
 
     if(i < 0x100)
     {
@@ -283,20 +287,20 @@ static xadINT32 DecrAMPK1(struct xadInOut *io)
     else
     {
       l = w - u;
-      r = ((dat->Var14[0] * (v - u + 1)-1)/l);
+      r = ((dat->Var[AMPK1_VAR14+0] * (v - u + 1)-1)/l);
       j = 1;
       s = 0x1000;
       while(j < s)
       {
         t = (s + j)>>1;
-        if(dat->Var14[t] > r)
+        if(dat->Var[AMPK1_VAR14+t] > r)
           j = ++t;
         else
           s = t;
       }
       --j; /* return j */
-      w = ((dat->Var14[j] * l) / dat->Var14[0]) + u;
-      u += (l * dat->Var15[j]) / dat->Var14[0];
+      w = ((dat->Var[AMPK1_VAR14+j] * l) / dat->Var[AMPK1_VAR14+0]) + u;
+      u += (l * dat->Var[AMPK1_VAR15+j]) / dat->Var[AMPK1_VAR14+0];
 
       for(;;)
       {
@@ -2485,7 +2489,7 @@ XADUNARCHIVE(Arc)
       break;
     case ARCMETHOD_PACKLZW:
       io->xio_PutFunc = xadIOPutFuncRLE90;
-      if(!xadIOGetChar(io) == 12)
+      if(xadIOGetChar(io) != 12)
         err = XADERR_DECRUNCH;
       else
         err = xadIO_Compress(io, 12|UCOMPBLOCK_MASK);
@@ -3051,7 +3055,7 @@ XADUNARCHIVE(Warp)
             switch(dat[19])
             {
             case 1:
-              if(!xadIOGetChar(io) == 12)
+              if(xadIOGetChar(io) != 12)
                 err = XADERR_DECRUNCH;
               else
                 err = xadIO_Compress(io, 12|UCOMPBLOCK_MASK);

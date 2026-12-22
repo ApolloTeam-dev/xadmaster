@@ -158,8 +158,7 @@ static const xadUINT16 d_code_len[256] = {
 
 struct LhData {
   xadUINT16 freq[SizeTable+1];
-  xadINT16 par_back[AnzChar];
-  xadINT16 parent[SizeTable];
+  xadINT16 parent[AnzChar+SizeTable]; /* used from -AnzChar on */
   xadINT16 son[SizeTable];
 };
 
@@ -168,7 +167,7 @@ static void Update(struct LhData *dat, xadINT16 pos)
   xadINT16 i, j, k, l;
   xadUINT16 *freq;
 
-  i = dat->parent[pos];
+  i = dat->parent[AnzChar+pos];
 
   do
   {
@@ -188,17 +187,17 @@ static void Update(struct LhData *dat, xadINT16 pos)
       dat->freq[i] = *freq;             /* freq(knot1)=freq(knot2) */
       *freq = j;                        /* freq(knot2)=freq(knot1) */
       if((j = dat->son[i]) >= 0)        /* wenn der l-sohn vom old knot ein code ist */
-        dat->parent[j+1] = k;           /* dann neuer r-Vater=new knot */
-      dat->parent[j] = k;               /* jf. neuer l-vater=new knot */
+        dat->parent[AnzChar+j+1] = k;           /* dann neuer r-Vater=new knot */
+      dat->parent[AnzChar+j] = k;               /* jf. neuer l-vater=new knot */
       if((l = dat->son[k]) >= 0)        /* wenn der l-sohn vom new knot ein code ist */
-        dat->parent[l+1] = i;           /* dann neuer r-Vater=old knot */
+        dat->parent[AnzChar+l+1] = i;           /* dann neuer r-Vater=old knot */
       dat->son[k] = j;                  /* l-sohn(new knot)=l-sohn(old k) */
-      dat->parent[l] = i;               /* l-vater von sohn vom new knot = old knot */
+      dat->parent[AnzChar+l] = i;               /* l-vater von sohn vom new knot = old knot */
       dat->son[i] = l;                  /* l-sohn vom old knot= l-sohn vom new knot */
-      i = dat->parent[k];               /* vater holen */
+      i = dat->parent[AnzChar+k];               /* vater holen */
     }
     else
-      i = dat->parent[i];               /* vater holen */
+      i = dat->parent[AnzChar+i];               /* vater holen */
   } while(i);                           /* bis Root erreicht ist. */
 }
 
@@ -215,7 +214,7 @@ static void InitFreqTree(struct LhData *dat)
   {
     dat->freq[i] = 1;                   /* Häufigkeit = 1 */
     dat->son[i] = j--;                  /* leafs = SizeTable. SizeTable.+1.. */
-    dat->parent[-i-1] = k++;            /* parentpointer initialisieren (T*2) */
+    dat->parent[AnzChar+-i-1] = k++;            /* parentpointer initialisieren (T*2) */
   }
 
   k = 0;
@@ -224,12 +223,12 @@ static void InitFreqTree(struct LhData *dat)
   {
     dat->freq[j] = dat->freq[k] + dat->freq[k+1];
     dat->son[j] = k;                                    /* SONeinträge (ab AnzChar.) */
-    dat->parent[k] = dat->parent[k+1] = j++;            /* Parenteinträge (ab 0.) */
+    dat->parent[AnzChar+k] = dat->parent[AnzChar+k+1] = j++;            /* Parenteinträge (ab 0.) */
     k += 2;
   }
 
   dat->freq[SizeTable] = 0xFFFF;
-  dat->parent[Root] = 0;
+  dat->parent[AnzChar+Root] = 0;
 }
 
 static xadINT32 LhDecode(xadUINT16 *src, xadUINT32 srcsize, xadSTRPTR dest, xadUINT32 destsize, struct xadMasterBase *xadMasterBase)
