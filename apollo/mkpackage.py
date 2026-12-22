@@ -1,6 +1,6 @@
-"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.5-beta
-for ApolloUpdate. OLD: release 1.4 of that entry, unpacked. NEW: a source tree
-of DOpusUltimate 1.5, built. ApolloSoftware refuses a file that two entries
+"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.6.1-beta
+for ApolloUpdate. OLD: release 1.4 or 1.6-beta of that entry, unpacked. NEW: a
+source tree of DOpusUltimate 1.6.1, built. ApolloSoftware refuses a file that two entries
 install, and DOpusUltimate has the xad files, so xadmaster can't be an entry of
 its own. The way back is release 1.4. Never publishes anything."""
 import os
@@ -8,21 +8,25 @@ import shutil
 import sys
 import textwrap
 
-VERSION = '1.5-beta'
+VERSION = '1.6.1-beta'
 INSIDE = ('LZX', 'bzip2')       # inside the library now
 HERE = os.path.dirname(os.path.abspath(__file__))
 XAD = os.path.join(HERE, '..', 'libxad')
 
 INFO = 'OS.%s=ApolloOS-R10' % VERSION     # line for the Info of the entry
 
-README = '''xadmaster.library 13.1 beta for the Apollo V4, 22 December 2026
+README = '''xadmaster.library 13.2 beta for the Apollo V4, 22 December 2026
 
 xadmaster.library unpacks archives and disk images for other programs, such
 as DOpus Ultimate. This version is built with GCC for the 68080. It is a test
 version.
 
-New: RAR 3 to 5 and 7z, solid, encrypted and in several parts. Zip, LhA and
-LZX take 4 to 12%% less time. Damaged archives give an error.
+New in 13.2: zip and LhA archives unpack in less than half the time of 12.1,
+LZX archives in about three quarters. 7z archives with a password open in
+about half the time of 13.1.
+
+New in 13.1: RAR 3 to 5 and 7z, solid, encrypted and in several parts.
+Damaged archives give an error.
 
 Restart the V4 after installing it, and after going back: the library in
 memory stays in use until then.
@@ -42,8 +46,8 @@ Known limits:
 
 Going back to 12.1: in ApolloUpdate choose release 1.4 of DOpusUltimate. It
 puts the old library, modules and xadUnFile back. ApolloUpdate deletes nothing:
-modules and tools that only 13.1 has stay on the disk.
-S:xadmaster.key, if you have it, is for 12.1. Version 13.1 does not read it.
+modules and tools that only 13 has stay on the disk.
+S:xadmaster.key, if you have it, is for 12.1. Version 13 does not read it.
 
 Licences, all in this drawer:
 - the library, most clients and the tools: LGPL, see lgpl.txt
@@ -69,8 +73,10 @@ def main(old, dopus, out):
     out = os.path.join(out, VERSION)
     shutil.copytree(old, out)
     for f in ('S/xadmaster.key', 'Tools/DOpusUltimate/xad_7z.readme', 'Tools/DOpusUltimate/xad_rar.readme'):
-        os.remove(os.path.join(out, f))         # of 12.1 and its modules
-    os.rmdir(os.path.join(out, 'S'))
+        if os.path.exists(os.path.join(out, f)):
+            os.remove(os.path.join(out, f))     # of 12.1 and its modules
+    if os.path.isdir(os.path.join(out, 'S')):
+        os.rmdir(os.path.join(out, 'S'))
     put(os.path.join(dopus, 'build/DOpusUltimate'), out, 'Tools/DOpusUltimate/DOpusUltimate')
     for g in ('Manual.guide', 'Anleitung.guide'):
         with open(os.path.join(dopus, 'doc', g), encoding='utf-8') as f:
@@ -81,7 +87,8 @@ def main(old, dopus, out):
     new = sorted(os.listdir(os.path.join(build, 'xad')))
     kept = sorted(c for c in clients if c not in new and c not in INSIDE)
     for c in INSIDE:
-        os.remove(os.path.join(out, 'Libs', 'xad', c))
+        if c in clients:
+            os.remove(os.path.join(out, 'Libs', 'xad', c))
     put(os.path.join(build, 'xadmaster.library'), out, 'Libs/xadmaster.library')
     for c in new:
         put(os.path.join(build, 'xad', c), out, 'Libs/xad', c)
