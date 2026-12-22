@@ -121,6 +121,7 @@ struct LZXDecrData {
   xadUINT32 decrunch_method;
   xadUINT32 decrunch_length;
   xadUINT32 pack_size;
+  xadUINT32 ended;                      /* refills without new data */
   xadUINT32 last_offset;
   xadUINT32 control;
   xadINT32  shift;
@@ -130,7 +131,7 @@ struct LZXDecrData {
   xadUINT8 huffman20_len[20];
   xadUINT16 huffman20_table[96];
   xadUINT8 literal_len[768];
-  xadUINT16 literal_table[5120];
+  xadUINT16 literal_table[5632]; /* 768 codes can need 5476 */
 
   xadUINT8 read_buffer[16384];          /* have a reasonable sized read buffer */
   xadUINT8 decrunch_buffer[258+65536+258];      /* allow overrun for speed */
@@ -179,7 +180,9 @@ XADGETINFO(LZX)
         {
           l = EndGetI32(head.CrSize);
 
-          if(!l || !(err = xadHookAccess(XADM XADAC_INPUTSEEK, l, 0, ai)))
+          if(l > ai->xai_InSize - ai->xai_InPos)
+            err = XADERR_INPUT;
+          else if(!l || !(err = xadHookAccess(XADM XADAC_INPUTSEEK, l, 0, ai)))
           {
             crc = xadCalcCRC32(XADM XADCRC32_ID1, (xadUINT32) ~0, LZXHEADERSIZE, (xadUINT8 *) &head);
             crc = xadCalcCRC32(XADM XADCRC32_ID1, crc, j, (xadUINT8 *) fi->xfi_FileName);
@@ -277,9 +280,9 @@ XADGETINFO(LZX)
               fi = 0;
             } /* skip crunched data */
           } /* get filename and comment */
-          if(fi)
-            xadFreeObjectA(XADM fi,0);
         } /* xadFileInfo Allocation */
+        if(fi)
+          xadFreeObjectA(XADM fi,0);
       } /* READ header */
     } /* while loop */
   } /* INPUTSEEK 3 bytes */
@@ -628,6 +631,8 @@ static xadINT32 LZX_read_literal_table(struct LZXDecrData *decr)
        control += *source++ << (8 + shift);
        control += *source++ << shift;
       }
+      if(symbol > 16)
+       return 1;
       symbol = LZXtable_four[decr->literal_len[pos] + 17 - symbol];
       while((pos < max_symbol) && (count--))
        decr->literal_len[pos++] = symbol;
@@ -788,6 +793,10 @@ xadUINT32 unpack_size, xadUINT32 rescrc)
       /* check if we have enough data and read some if not */
       if(decr->source >= decr->source_end) /* have we exhausted the current read buffer? */
       {
+        if(decr->source > decr->read_buffer + 16384)
+          return XADERR_DECRUNCH; /* tables too long for the buffer */
+        if(!decr->pack_size && decr->ended++)
+          return XADERR_DECRUNCH; /* all data was used long ago */
         temp = decr->read_buffer;
         if((count = temp - decr->source + 16384))
         {
