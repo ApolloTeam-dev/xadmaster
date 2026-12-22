@@ -29,3 +29,7 @@ Notes for later steps:
 - Later: run the overwrite check with more methods (`apollo/guard.h`).
 - Repaired in step 5 and tested: the TR-DOS warning. The
   Compactor client looked at the image first and left its error mark behind.
+- Open: once, on 22 December 2026 at 16:25, the V4 (UniCorn, core 12900) did
+  not start after a power cycle: a plain dark purple screen for 90 seconds.
+  The next power cycle started normally, as did all others that day. Before
+  it, a test program hung in RAM:. The cause is not known.
