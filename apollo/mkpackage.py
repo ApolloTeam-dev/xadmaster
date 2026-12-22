@@ -33,6 +33,7 @@ xadUnDisk writes disk images, xadList and xadLibInfo show what is there.
 Known limits:
 - packed RAR 1.5 and 2 archives are not tested
 - no self-extracting .exe archives, no files over 4 GB
+- XPK-packed data inside an archive is refused, also with xpkmaster.library
 - a symbolic link comes out as a small file with the name it points at
 - a damaged BinHex (.hqx) file can stop the V4, as with 12.1
 
