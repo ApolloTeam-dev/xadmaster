@@ -47,3 +47,7 @@
   blocks still in use to `RAM:xadguard.log`. Never ship it.
 - A good archive says nothing about a decoder on damaged data: the CAB fault
   was as old as the client.
+- C++ in a client works without startup code (trial on a V4: constructors,
+  exceptions through two functions, `bad_alloc`; about 150 KB of runtime). The
+  heads of the linker lists `.list___CTOR_LIST__` and others, normally in
+  ncrt0.o, must be defined; then call `__init_eh()` and `__initcpp()`.

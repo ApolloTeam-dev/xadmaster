@@ -20,6 +20,8 @@ Notes for later steps:
 - Later: tar cuts a long pax name at 100 characters, as in 12.1.
 - Step 6 starts from zip 17.0 s (12.1: 19.4), lha 29.6 (33.8), lzx 10.3 (10.8).
 - Later: `LIBS:xad/ASCII` (BinHex) most likely writes past a buffer on damaged
-  files. No source: replace it, or keep it as it is with 12.1.
+  files. No source: replace it, or keep it as it is with 12.1,
+  which stops the V4 on the same file.
 - Later: run the overwrite check with more methods (`apollo/guard.h`).
-- Later: why TR-DOS warns about corrupt data on a good image.
+- Repaired in step 5, still to be run on a V4: the TR-DOS warning. The
+  Compactor client looked at the image first and left its error mark behind.
