@@ -852,8 +852,11 @@ static xadINT32 BZ2_decompress ( DState* s )
             j++;
             if (j >= nGroups) RETURN(BZ_DATA_ERROR);
          }
-         s->selectorMtf[i] = j;
+         if (i < BZ_MAX_SELECTORS) /* more are allowed, but never used */
+            s->selectorMtf[i] = j;
       }
+      if (nSelectors > BZ_MAX_SELECTORS)
+         nSelectors = BZ_MAX_SELECTORS;
 
       /*--- Undo the MTF values for the selectors. ---*/
       {
@@ -937,6 +940,7 @@ static xadINT32 BZ2_decompress ( DState* s )
             es = -1;
             N = 1;
             do {
+               if (N >= 2*1024*1024) RETURN(BZ_DATA_ERROR);
                if (nextSym == BZ_RUNA) es = es + (0+1) * N; else
                if (nextSym == BZ_RUNB) es = es + (1+1) * N;
                N = N * 2;
@@ -1224,7 +1228,7 @@ static void unRLE_obuf_to_output_FAST ( DState* s )
          }
 
          /* can a new run be started? */
-         if (s->nblock_used == s->save_nblock+1) return;
+         if (s->nblock_used >= s->save_nblock+1) return;
 
 
          s->state_out_len = 1;
@@ -1296,7 +1300,7 @@ static void unRLE_obuf_to_output_FAST ( DState* s )
             }
          }
          /* can a new run be started? */
-         if (c_nblock_used == s_save_nblockPP) {
+         if (c_nblock_used >= s_save_nblockPP) {
             c_state_out_len = 0; goto return_notr;
          };
          c_state_out_ch = c_k0;
@@ -1366,7 +1370,7 @@ static void unRLE_obuf_to_output_SMALL ( DState* s )
          }
 
          /* can a new run be started? */
-         if (s->nblock_used == s->save_nblock+1) return;
+         if (s->nblock_used >= s->save_nblock+1) return;
 
 
          s->state_out_len = 1;
@@ -1412,7 +1416,7 @@ static void unRLE_obuf_to_output_SMALL ( DState* s )
          }
 
          /* can a new run be started? */
-         if (s->nblock_used == s->save_nblock+1) return;
+         if (s->nblock_used >= s->save_nblock+1) return;
 
          s->state_out_len = 1;
          s->state_out_ch = s->k0;
@@ -1454,6 +1458,8 @@ static int BZ2_bzDecompress ( bz_stream *strm )
          if (s->smallDecompress)
             unRLE_obuf_to_output_SMALL ( s ); else
             unRLE_obuf_to_output_FAST  ( s );
+         /* only damaged data gets past the end */
+         if (s->nblock_used > s->save_nblock+1) return BZ_DATA_ERROR;
          if (s->nblock_used == s->save_nblock+1 && s->state_out_len == 0) {
             BZ_FINALISE_CRC ( s->calculatedBlockCRC );
             if (s->calculatedBlockCRC != s->storedBlockCRC)
