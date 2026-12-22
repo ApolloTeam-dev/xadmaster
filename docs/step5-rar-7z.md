@@ -17,7 +17,7 @@ GPL or LGPL is linked into `RAR`.
 | | 7z | RAR |
 |---|---|---|
 | Good archives | 28 of 28 right | all right, checked against 7-Zip on a Mac or the checksums in the archive |
-| Damaged archives | 240, no crash or hang | 233, no crash or hang |
+| Damaged archives | 240, no crash or hang | 240, no crash or hang |
 | Solid, encrypted, encrypted names, several volumes | yes | yes |
 
 - RAR was tested with packed RAR 3, 4 and 5 archives, and with stored files in
