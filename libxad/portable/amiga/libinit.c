@@ -24,7 +24,7 @@
 
 #if defined(__GNUC__) && defined(__mc68000__)
 #if (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ > 3)) || defined(DEBUG)
-__asm__ ("jra _ReturnError");
+__asm__ (".text\n\tjra _ReturnError");
 #endif
 #endif
 
