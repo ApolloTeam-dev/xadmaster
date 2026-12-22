@@ -173,8 +173,7 @@ static struct xadMasterBaseP *InitXADMasterBaseP( struct xadMasterBaseP *xmb )
       minsize = client->xc_RecogSize;
 
   xmb->xmb_RecogSize = minsize;
-  MakeCRC16(xmb->xmb_CRCTable1, XADCRC16_ID1);
-  MakeCRC32(xmb->xmb_CRCTable2, XADCRC32_ID1);
+  MakeCRCTables(xmb);
 
   return xmb;
 }

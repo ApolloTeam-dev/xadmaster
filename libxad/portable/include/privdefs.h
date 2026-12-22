@@ -175,8 +175,8 @@ struct xadMasterBaseP {
   struct Hook            xmb_OutHookStream;
   struct xadSystemInfo   xmb_System;
   struct xadClient *     xmb_FirstClient;
-  xadUINT16              xmb_CRCTable1[256];
-  xadUINT32              xmb_CRCTable2[256];
+  xadUINT16              xmb_CRCTable1[4*256]; /* see MakeCRCTables() */
+  xadUINT32              xmb_CRCTable2[4*256];
 #ifdef UNIX
   void **                xmb_ExtClients;
   xadUINT                xmb_NumExtClients;
