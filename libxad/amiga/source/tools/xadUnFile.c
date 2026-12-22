@@ -143,6 +143,42 @@ struct Args {
   ULONG    notree;
 };
 
+/* The drawer of the last file, kept locked until the next drawer or the end */
+static BPTR  DrawerCache = 0;
+static UBYTE DrawerName[NAMEBUFSIZE];
+
+static BPTR DrawerLock(STRPTR filename)
+{
+  LONG len = PathPart(filename) - filename;
+
+  if(DrawerCache && !strncmp(DrawerName, filename, len) && !DrawerName[len])
+    return DrawerCache;
+  if(DrawerCache)
+    UnLock(DrawerCache);
+  DrawerCache = 0;
+  if(len > 0 && len < NAMEBUFSIZE && filename[len])
+  {
+    CopyMem(filename, DrawerName, len);
+    DrawerName[len] = 0;
+    DrawerCache = Lock(DrawerName, SHARED_LOCK);
+  }
+  return DrawerCache;
+}
+
+static void SetFileInfo(STRPTR name, struct xadFileInfo *fi, struct Args *args)
+{
+  struct DateStamp d;
+
+  if(!args->nodate && !(fi->xfi_Flags & XADFIF_NODATE)
+  && !xadConvertDates(XAD_DATEXADDATE, &fi->xfi_Date, XAD_GETDATEDATESTAMP,
+  &d, TAG_DONE))
+    SetFileDate(name, &d);
+  if(!args->noprot)
+    SetProtection(name, fi->xfi_Protection);
+  if(fi->xfi_Comment && !args->nocomment)
+    SetComment(name, fi->xfi_Comment);
+}
+
 ASM(ULONG) progrhook(REG(a0, struct Hook *),
   REG(a1, struct xadProgressInfo *));
 
@@ -619,24 +655,13 @@ ULONG start(void)
 		            }
 	                    if(!err)
 	                    {
-		              struct DateStamp d;
-
-	                      if(!args.nodate && !(fi->xfi_Flags & XADFIF_NODATE)
-	                      && !xadConvertDates(XAD_DATEXADDATE, &fi->xfi_Date,
-	                      XAD_GETDATEDATESTAMP, &d, TAG_DONE))
-	                        SetFileDate(filename, &d);
-	                      if(!args.noprot)
-	                        SetProtection(filename, fi->xfi_Protection);
-	                      if(fi->xfi_Comment && !args.nocomment)
-	                        SetComment(filename, fi->xfi_Comment);
+		              SetFileInfo(filename, fi, &args);
 	                      /* SetOwner ??? */
 	                    }
 		          }
 		        } 
 		        else
 		        {
-		          struct DateStamp d;
-
 			  if(namesize)
 			    xh.finish = CheckNameSize(FilePart(filename), namesize);
 
@@ -656,14 +681,15 @@ ULONG start(void)
 
 	                    if(!e)
 	                    {
-	                      if(!args.nodate && !(fi->xfi_Flags & XADFIF_NODATE)
-	                      && !xadConvertDates(XAD_DATEXADDATE, &fi->xfi_Date,
-	                      XAD_GETDATEDATESTAMP, &d, TAG_DONE))
-	                        SetFileDate(filename, &d);
-	                      if(!args.noprot)
-	                        SetProtection(filename, fi->xfi_Protection);
-	                      if(fi->xfi_Comment && !args.nocomment)
-	                        SetComment(filename, fi->xfi_Comment);
+	                      BPTR olddir = 0, dir;
+
+	                      /* the name alone is found much faster than the
+	                         whole path, and mostly the drawer stays the same */
+	                      if((dir = DrawerLock(filename)))
+	                        olddir = CurrentDir(dir);
+	                      SetFileInfo(dir ? FilePart(filename) : filename, fi, &args);
+	                      if(dir)
+	                        CurrentDir(olddir);
 	                      /* SetOwner ??? */
 	                    }
 	                    else
@@ -709,6 +735,9 @@ ULONG start(void)
 		}
 	      } /* xadGetInfo, loop */
 
+	      if(DrawerCache)
+	        UnLock(DrawerCache);
+	      DrawerCache = 0;
 	      if(ai)
 	        xadFreeObjectA(ai, 0);
 	      if(dvi)
