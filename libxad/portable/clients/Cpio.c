@@ -93,7 +93,8 @@ static xadUINT32 cpio_hextonum(xadSTRPTR hex, xadINT32 width, xadINT32 *ok)
   xadUINT32 i = 0;
 
   while(width-- && isxdigit(*hex))
-   i = isdigit(*hex) ? (i*16)+*(hex++)-'0' : (i*16)+*(hex++)-'a'+10;
+   /* |0x20: the digits can be capitals too */
+   i = isdigit(*hex) ? (i*16)+*(hex++)-'0' : (i*16)+(*(hex++)|0x20)-'a'+10;
 
   if(width > 0)
     *ok = 0;
