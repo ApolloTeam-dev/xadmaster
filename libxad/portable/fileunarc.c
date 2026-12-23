@@ -23,6 +23,63 @@
 */
 
 #include "functions.h"
+#include "safename.h"
+
+/* The entry must not be written to a file when its name points outside the
+   drawer. While the client still builds the list, the name is as it was. */
+static xadERROR xadRefuseName(struct xadArchiveInfoP *ai, xadTAGPTR tags,
+struct xadMasterBaseP *xadMasterBase)
+{
+  xadTAGPTR ti, ti2 = tags;
+  struct xadFileInfo *fi;
+  struct Hook *ph = 0;
+  xadUINT32 entry = 0;
+  int file = 0;
+#ifdef AMIGA
+  struct UtilityBase *UtilityBase = xadMasterBase->xmb_UtilityBase;
+#endif
+
+  if(ai->xaip_ArchiveInfo.xai_Flags & XADAIF_RAWNAMES)
+    return 0;
+
+  while((ti = NextTagItem(&ti2)))
+  {
+    switch(ti->ti_Tag)
+    {
+    case XAD_ENTRYNUMBER: entry = ti->ti_Data; break;
+    case XAD_OUTFILENAME: file = 1; break;
+    case XAD_PROGRESSHOOK: ph = (struct Hook *) ti->ti_Data; break;
+    }
+  }
+  if(!file)
+    return 0;
+
+  fi = ai->xaip_ArchiveInfo.xai_CurFile; /* as in xadFileUnArc() */
+  while(fi && fi->xfi_EntryNumber != entry)
+    fi = fi->xfi_Next;
+  if(!fi)
+  {
+    fi = ai->xaip_ArchiveInfo.xai_FileInfo;
+    while(fi && fi->xfi_EntryNumber != entry)
+      fi = fi->xfi_Next;
+  }
+  if(!fi || (!(fi->xfi_Flags & XADFIF_BADNAME)
+  && !xadBadName((const xadUINT8 *) fi->xfi_FileName)))
+    return 0;
+
+  ai->xaip_ArchiveInfo.xai_CurFile = fi;
+  ai->xaip_ArchiveInfo.xai_CurDisk = 0;
+  ai->xaip_ArchiveInfo.xai_OutSize = 0;
+  if(ph)
+  {
+    struct Hook *old = ai->xaip_ProgressHook;
+
+    ai->xaip_ProgressHook = ph;
+    callprogress(ai, XADERR_BADNAME, XADPMODE_ERROR, xadMasterBase);
+    ai->xaip_ProgressHook = old;
+  }
+  return XADERR_BADNAME;
+}
 
 FUNCxadFileUnArc /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
 {
@@ -39,6 +96,9 @@ FUNCxadFileUnArc /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
   !(ai->xaip_ArchiveInfo.xai_Client->xc_Flags
   & (XADCF_FILEARCHIVER|XADCF_FILESYSTEM)))
     return XADERR_BADPARAMS;
+
+  if((err = xadRefuseName(ai, tags, xadMasterBase)))
+    return err;
 
   password = ai->xaip_ArchiveInfo.xai_Password; /* store global settings */
   flags = ai->xaip_ArchiveInfo.xai_Flags;

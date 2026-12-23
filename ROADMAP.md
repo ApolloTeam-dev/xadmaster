@@ -17,8 +17,14 @@ Notes for later steps:
 
 - Open, in DOpusUltimate: it can't ask for an archive password and opens no
   CD images yet. Both work from the Shell with xadUnFile.
-- Later: archive names that point outside the chosen drawer
-  (`docs/morphos-13.6.md`) need a decision.
+- Archive names that point outside the chosen drawer are refused since 13.4,
+  for DOpusUltimate 1.6.3-beta (Willem, 23 December 2026): `docs/names.md`.
+- Open: the cpio reader takes only small letters in the hexadecimal header
+  fields. An archive with `0000000A` instead of `0000000a` stops there with
+  "corrupt data" (found 23 December 2026; 13.3 does the same).
+- Open, in ApolloOS: ArcOpen (double-click on an archive icon) takes return code
+  10 of xadUnFile as a failure. With one refused name it says it could not
+  unpack, though the good files are in the new drawer in RAM:.
 - Later: tar cuts a long pax name at 100 characters, as in 12.1.
 - Open, outside xadmaster: 7zz on AmigaOS stores local time as UTC when it
   packs, so a .7z made on the V4 shows other times elsewhere, and here with a

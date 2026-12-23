@@ -34,6 +34,7 @@
 #include "SDI_compiler.h"
 #define SDI_TO_ANSI
 #include "SDI_ASM_STD_protos.h"
+#include "safename.h"
 
 struct xadMasterBase *  xadMasterBase = 0;
 struct DosLibrary *     DOSBase = 0;
@@ -105,6 +106,7 @@ struct Args {
   ULONG    directrun;
   ULONG    printerr;
   ULONG    numextract;
+  ULONG    refused;
 };
 
 struct TarHeader {              /* byte offset */
@@ -256,7 +258,7 @@ ULONG SAVEDS start(void)
 
               if(!args.numextract)
                 ret = RETURN_FAIL;
-              else if(err)
+              else if(err || args.refused)
                 ret = RETURN_ERROR;
               else
                 ret = 0;
@@ -279,7 +281,7 @@ ULONG SAVEDS start(void)
       {
         if(err && !args.printerr)
           Printf("\r\033[KAn error occured: %s\n", xadGetErrorText(err));
-        else if(ret)
+        else if(ret && !args.refused)
           PrintFault(IoErr(), 0);
       }
 
@@ -570,7 +572,16 @@ static LONG handleblock(struct TarBlockInfo *t)
           {
             CopyMem(t->Args->destdir, t->Filename, strlen(t->Args->destdir)+1);
             AddPart(t->Filename, name, NAMEBUFSIZE);
-            if(t->Header.th_Typeflag == TF_SYM || t->Header.th_Typeflag == TF_LINK)
+            if(xadBadName(name))
+            {
+              if(!t->Args->quiet)
+                Printf("Refused, the name points outside the drawer: %s\n", name);
+              t->Args->refused = 1;
+              if(t->Header.th_Typeflag == TF_AFILE || t->Header.th_Typeflag == TF_FILE
+              || t->Header.th_Typeflag == TF_EXTENSION)
+                t->NeedToSkip = t->HookArgs.size;
+            }
+            else if(t->Header.th_Typeflag == TF_SYM || t->Header.th_Typeflag == TF_LINK)
             {
               if(!t->Args->quiet)
               Printf("Skipped Link\n");

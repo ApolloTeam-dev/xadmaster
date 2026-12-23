@@ -1,6 +1,6 @@
-"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.6.2-beta
-for ApolloUpdate. OLD: release 1.4, 1.6-beta or 1.6.1-beta of that entry, unpacked. NEW: a
-source tree of DOpusUltimate 1.6.2, built. ApolloSoftware refuses a file that two entries
+"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.6.3-beta
+for ApolloUpdate. OLD: release 1.4, 1.6-beta, 1.6.1-beta or 1.6.2-beta of that entry, unpacked. NEW: a
+source tree of DOpusUltimate 1.6.3, built. ApolloSoftware refuses a file that two entries
 install, and DOpusUltimate has the xad files, so xadmaster can't be an entry of
 its own. The way back is release 1.4. Never publishes anything."""
 import os
@@ -8,18 +8,24 @@ import shutil
 import sys
 import textwrap
 
-VERSION = '1.6.2-beta'
+VERSION = '1.6.3-beta'
 INSIDE = ('LZX', 'bzip2')       # inside the library now
 HERE = os.path.dirname(os.path.abspath(__file__))
 XAD = os.path.join(HERE, '..', 'libxad')
 
 INFO = 'OS.%s=ApolloOS-R10' % VERSION     # line for the Info of the entry
 
-README = '''xadmaster.library 13.3 beta for the Apollo V4, 23 December 2026
+README = '''xadmaster.library 13.4 beta for the Apollo V4, 23 December 2026
 
 xadmaster.library unpacks archives and disk images for other programs, such
 as DOpus Ultimate. This version is built with GCC for the 68080. It is a test
 version.
+
+New in 13.4: names in an archive that point outside the drawer you unpack to
+("SYS:S/x", "/x", "../x") are refused, so that a bad archive can't overwrite
+your files. The other files are unpacked. xadUnFile and xadUnTar show the
+refused names and return 10. With NOABS and NOTREE they still unpack a file
+when its name is good without the path.
 
 New in 13.3:
 - zip: LZMA, bzip2 and Deflate64, archives with a WinZip AES password, and

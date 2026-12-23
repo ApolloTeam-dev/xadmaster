@@ -38,6 +38,7 @@
 #include "SDI_compiler.h"
 #define SDI_TO_ANSI
 #include "SDI_ASM_STD_protos.h"
+#include "safename.h"
 
 struct xadMasterBase *	xadMasterBase = 0;
 struct DosLibrary *	 DOSBase = 0;
@@ -275,7 +276,7 @@ ULONG start(void)
             struct xadDeviceInfo *dvi = 0;
 	    struct xadArchiveInfo *ai;
             struct TagItem ti[5];
-            struct TagItem ti2[5];
+            struct TagItem ti2[6];
             LONG loop = 2;
             
             ti[1].ti_Tag = XAD_NOEXTERN;
@@ -290,8 +291,10 @@ ULONG start(void)
 	    ti2[1].ti_Data = TRUE;
 	    ti2[2].ti_Tag = args.quiet ? TAG_IGNORE : XAD_PROGRESSHOOK;
 	    ti2[2].ti_Data = (ULONG) &prhook;
-	    ti2[3].ti_Tag = TAG_DONE;
-	    ti2[4].ti_Tag = TAG_DONE; /* needed later for loop */
+	    ti2[3].ti_Tag = TAG_IGNORE; /* needed later for loop */
+	    ti2[4].ti_Tag = XAD_RAWNAMES; /* checked below */
+	    ti2[4].ti_Data = TRUE;
+	    ti2[5].ti_Tag = TAG_DONE;
 
 	    if((ai = (struct xadArchiveInfo *)
 	    xadAllocObjectA(XADOBJ_ARCHIVEINFO, 0)))
@@ -344,7 +347,7 @@ ULONG start(void)
 	            err = xadGetInfo(ai, XAD_INSPLITTED, sf0, XAD_NOEXTERN,
 	            args.noextern, args.password ? XAD_PASSWORD : TAG_IGNORE,
 	            args.password, args.quiet ? TAG_IGNORE : XAD_PROGRESSHOOK,
-	            &prhook, TAG_DONE);
+	            &prhook, XAD_RAWNAMES, TRUE, TAG_DONE);
 	            --loop;
 	          }
 	        }
@@ -397,7 +400,7 @@ ULONG start(void)
 	        err = xadGetInfo(ai, XAD_INFILENAME, *args.from,
 	        XAD_NOEXTERN, args.noextern, args.password ? XAD_PASSWORD :
 	        TAG_IGNORE, args.password, args.quiet ? TAG_IGNORE : XAD_PROGRESSHOOK,
-	        &prhook, TAG_DONE);
+	        &prhook, XAD_RAWNAMES, TRUE, TAG_DONE);
 	        --loop;
 	      }
 #else
@@ -444,7 +447,7 @@ ULONG start(void)
 	        err = xadGetInfo(ai, XAD_INFILENAME, args.from,
 	        XAD_NOEXTERN, args.noextern, args.password ? XAD_PASSWORD :
 	        TAG_IGNORE, args.password, args.quiet ? TAG_IGNORE :
-	        XAD_PROGRESSHOOK, &prhook, TAG_DONE);
+	        XAD_PROGRESSHOOK, &prhook, XAD_RAWNAMES, TRUE, TAG_DONE);
 	        --loop;
 	      }
 #endif
@@ -599,13 +602,15 @@ ULONG start(void)
 		      FilePart(fi->xfi_FileName) : fi->xfi_FileName))
 #endif
 		      {
+		        STRPTR rel = 0; /* what is added to the drawer */
+
 		        CopyMem(args.destdir, filename, strlen(args.destdir)+1);
 			if(stricmp(args.destdir, "NIL:"))
 			{
 		          if(args.notree)
-		            AddPart(filename, FilePart(fi->xfi_FileName), NAMEBUFSIZE);
+		            AddPart(filename, rel = FilePart(fi->xfi_FileName), NAMEBUFSIZE);
 		          else if(!args.noabs)
-		            AddPart(filename, fi->xfi_FileName, NAMEBUFSIZE);
+		            AddPart(filename, rel = fi->xfi_FileName, NAMEBUFSIZE);
 		          else
 		          {
 		            STRPTR fname = filename, f;
@@ -617,6 +622,7 @@ ULONG start(void)
 		                *(++fname) = '/';
 		              ++fname;
 		            }
+			    rel = fname;
 			    for(f = fi->xfi_FileName; *f == '/' || *f == ':'; ++f)
 			      ;
 		            for(; *f && fname < (STRPTR) filename+NAMEBUFSIZE-1; ++f)
@@ -624,7 +630,14 @@ ULONG start(void)
 		            *fname = 0;
 		          }
 		        }
-		        if(fi->xfi_Flags & XADFIF_LINK)
+		        if(xadBadName(rel))
+		        {
+		          if(!args.quiet)
+		            Printf("Refused, the name points outside the drawer: %s\n",
+		            fi->xfi_FileName);
+		          ++numerr;
+		        }
+		        else if(fi->xfi_Flags & XADFIF_LINK)
 		        {
 		          if(!args.quiet)
 		            Printf("Skipped Link\n");

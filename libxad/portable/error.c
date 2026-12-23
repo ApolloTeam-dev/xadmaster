@@ -51,6 +51,7 @@ static const xadSTRPTR errtxt[] = {
 "name of file exists as directory",
 "buffer too short",
 "text encoding defective",
+"name points outside the drawer",
 };
 
 FUNCxadGetErrorText /* xadERROR errnum */
@@ -58,7 +59,7 @@ FUNCxadGetErrorText /* xadERROR errnum */
   /* Warning: xadMasterBase may be NULL at this point.
      DoDebug() in debug.c needs to pass NULL. */
 
-  if(errnum < XADERR_OK || errnum > XADERR_ENCODING)
+  if(errnum < XADERR_OK || errnum > XADERR_BADNAME)
     errnum = XADERR_UNKNOWN;
 
   return errtxt[errnum];

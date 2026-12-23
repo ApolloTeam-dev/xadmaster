@@ -151,6 +151,10 @@ struct xadMasterBase {
 #define XAD_IGNOREFLAGS         (TAG_USER+ 63) /* ignore the client, if certain flags are set (V11) */
 #define XAD_ONLYFLAGS           (TAG_USER+ 64) /* ignore the client, if certain flags are NOT set (V11) */
 
+/* tag for xadGetInfo and xadGetDiskInfo: xfi_FileName keeps names that point
+   outside the drawer ("SYS:x", "/x", "../x"). The caller must refuse them. */
+#define XAD_RAWNAMES            (TAG_INT+ 65) /* (V13.4) */
+
 /* input tags for xadConvertDates, only one can be passed */
 #define XAD_DATEUNIX            (TAG_USER+ 70) /* unix date variable */
 #define XAD_DATEAMIGA           (TAG_USER+ 71) /* Amiga date variable */
@@ -416,6 +420,7 @@ not be accessed! */
 #define XADAIB_ONLYIN           12 /* in stuff only (PRIVATE) */
 #define XADAIB_ONLYOUT          13 /* out stuff only (PRIVATE) */
 #define XADAIB_USESECTORLABELS  14 /* use SectorLabels (PRIVATE) */
+#define XADAIB_RAWNAMES         15 /* the caller checks the names (PRIVATE) */
 
 #define XADAIF_CRYPTED          (1<<XADAIB_CRYPTED)
 #define XADAIF_FILECORRUPT      (1<<XADAIB_FILECORRUPT)
@@ -432,6 +437,7 @@ not be accessed! */
 #define XADAIF_ONLYIN           (1<<XADAIB_ONLYIN)
 #define XADAIF_ONLYOUT          (1<<XADAIB_ONLYOUT)
 #define XADAIF_USESECTORLABELS  (1<<XADAIB_USESECTORLABELS)
+#define XADAIF_RAWNAMES         (1<<XADAIB_RAWNAMES)
 
 struct xadFileInfo {
   struct xadFileInfo * xfi_Next;
@@ -553,6 +559,7 @@ struct xadSpecial
 #define XADFIB_XADSTRFILENAME  18 /* the xfi_FileName fields is an XAD string (V12) */
 #define XADFIB_XADSTRLINKNAME  19 /* the xfi_LinkName fields is an XAD string (V12) */
 #define XADFIB_XADSTRCOMMENT   20 /* the xfi_Comment fields is an XAD string (V12) */
+#define XADFIB_BADNAME         21 /* the name pointed outside the drawer, it is never written (V13.4) */
 
 #define XADFIF_CRYPTED          (1<<XADFIB_CRYPTED)
 #define XADFIF_DIRECTORY        (1<<XADFIB_DIRECTORY)
@@ -575,6 +582,7 @@ struct xadSpecial
 #define XADFIF_XADSTRFILENAME   (1<<XADFIB_XADSTRFILENAME)
 #define XADFIF_XADSTRLINKNAME   (1<<XADFIB_XADSTRLINKNAME)
 #define XADFIF_XADSTRCOMMENT    (1<<XADFIB_XADSTRCOMMENT)
+#define XADFIF_BADNAME          (1<<XADFIB_BADNAME)
 
 /* NOTE: the texts passed with that structure must not always be printable.
    Although the clients should add an additional (not counted) zero at the text
@@ -763,6 +771,7 @@ be found in xadDiskInfo structure. So you may output the sector value. */
 #define XADERR_FILEDIR          0x0017 /* name of file exists as directory */
 #define XADERR_SHORTBUFFER      0x0018 /* buffer was too short */
 #define XADERR_ENCODING         0x0019 /* text encoding was defective */
+#define XADERR_BADNAME          0x001A /* name points outside the drawer (V13.4) */
 
 /************************************************************************
 *                                                                       *

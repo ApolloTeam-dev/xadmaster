@@ -31,7 +31,6 @@
 #include "copymem.c"
 #include "crc.c"
 #include "dates.c"
-#include "diskfile.c"
 #include "diskunarc.c"
 #include "error.c"
 #include "filename.c"
@@ -46,6 +45,7 @@
 #include "hook_splitted.c"
 #include "hook_stream.c"
 #include "info.c"
+#include "diskfile.c"
 #include "objects.c"
 #include "protection.c"
 #if defined(DEBUG) || defined(DEBUGRESOURCE)
