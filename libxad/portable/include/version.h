@@ -24,13 +24,13 @@
 
 #define BETA
 #define XADMASTERVERSION   13
-#define XADMASTERREVISION  2
-#define DATETXT            "22.12.2026"
+#define XADMASTERREVISION  3
+#define DATETXT            "23.12.2026"
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #else
-#define VERSION            "13.2"
+#define VERSION            "13.3"
 #endif
 
 #define LIBNAME   "xadmaster.library"

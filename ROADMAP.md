@@ -8,7 +8,7 @@ Every step ends with a test on a V4 and a short report.
 | 2 | Library with GCC-6.50-Dev, no optimisation yet; known faults fixed; DOpusUltimate, ArcOpen and xadUnFile work as with 12.1 | works on a V4: 52 of 54 archives as 12.1, 2 better. |
 | 3 | All clients with source, and the tools; damaged archives give an error, not a crash | done on a V4: 101 good archives as 12.1 or better, 790 damaged ones without a crash in our code; `docs/step3-clients.md` |
 | 5 | New RAR and 7z clients, before the first beta | works on a V4: RAR 3 to 5 and 7z, solid, encrypted, several parts; `docs/step5-rar-7z.md` |
-| 4 | First beta, 13.1, in ApolloSoftware as part of DOpusUltimate | tested on a V4 as DOpusUltimate 1.5-beta, which was withdrawn on 22 December 2026; out with DOpusUltimate 1.6-beta. 13.2, with step 6, is for 1.6.1-beta. The way back is DOpusUltimate 1.4 and a restart |
+| 4 | First beta, 13.1, in ApolloSoftware as part of DOpusUltimate | tested on a V4 as DOpusUltimate 1.5-beta, which was withdrawn on 22 December 2026; out with DOpusUltimate 1.6-beta. 13.2, with step 6, is in 1.6.1-beta; 13.3, with step 7, is for 1.6.2-beta. The way back is DOpusUltimate 1.4 and a restart |
 | 6 | Speed: 30% less time than 12.1 for zip, lha and lzx | zip 43 to 56% less, lha 63 to 65%, lzx 19 to 23%; encrypted 7z opens in half the time; `docs/step6-speed.md` |
 | 7 | ISO9660 rewrite; LZMA, bzip2, Deflate64 and AES in Zip | tested on a V4 (`docs/step7-zip-iso.md`) |
 | 8 | Release | open |

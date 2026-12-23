@@ -1,6 +1,6 @@
-"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.6.1-beta
-for ApolloUpdate. OLD: release 1.4 or 1.6-beta of that entry, unpacked. NEW: a
-source tree of DOpusUltimate 1.6.1, built. ApolloSoftware refuses a file that two entries
+"""mkpackage.py OLD NEW OUT: makes the files of Tools/DOpusUltimate/1.6.2-beta
+for ApolloUpdate. OLD: release 1.4, 1.6-beta or 1.6.1-beta of that entry, unpacked. NEW: a
+source tree of DOpusUltimate 1.6.2, built. ApolloSoftware refuses a file that two entries
 install, and DOpusUltimate has the xad files, so xadmaster can't be an entry of
 its own. The way back is release 1.4. Never publishes anything."""
 import os
@@ -8,18 +8,24 @@ import shutil
 import sys
 import textwrap
 
-VERSION = '1.6.1-beta'
+VERSION = '1.6.2-beta'
 INSIDE = ('LZX', 'bzip2')       # inside the library now
 HERE = os.path.dirname(os.path.abspath(__file__))
 XAD = os.path.join(HERE, '..', 'libxad')
 
 INFO = 'OS.%s=ApolloOS-R10' % VERSION     # line for the Info of the entry
 
-README = '''xadmaster.library 13.2 beta for the Apollo V4, 22 December 2026
+README = '''xadmaster.library 13.3 beta for the Apollo V4, 23 December 2026
 
 xadmaster.library unpacks archives and disk images for other programs, such
 as DOpus Ultimate. This version is built with GCC for the 68080. It is a test
 version.
+
+New in 13.3:
+- zip: LZMA, bzip2 and Deflate64, archives with a WinZip AES password, and
+  names with accents from the Mac, Windows and Linux
+- CD images (.iso, .bin with 2352 bytes per sector): long names, accents and
+  Amiga protection bits and comments; times are right now
 
 New in 13.2: unpacking takes less time than with 12.1: zip 40 to 55%% less,
 LhA about 65%% less, LZX about 20%% less. 7z archives with a password open in
@@ -54,7 +60,8 @@ Licences, all in this drawer:
 - the clients HA, MS-TNEF, TR-DOS, ar and bzip: GPL, see gpl.txt
 - RAR: made from UnRAR by Alexander Roshal, see unRAR-license.txt. It may not
   be used to develop a RAR (WinRAR) compatible archiver.
-- 7z: uses the LZMA SDK by Igor Pavlov, public domain
+- 7z, and zip with LZMA, bzip2, Deflate64 or AES: use the LZMA SDK by Igor
+  Pavlov, public domain
 - clients without source, unchanged from 12.1: %s
 Source: https://github.com/ApolloTeam-dev/xadmaster
 '''
