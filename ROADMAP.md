@@ -21,7 +21,10 @@ Notes for later steps:
   for DOpusUltimate 1.6.3-beta (Willem, 23 December 2026): `docs/names.md`.
 - The cpio reader took only small letters in the hexadecimal header fields
   and stopped with "corrupt data" at `0000000A`; 12.1 has the same fault.
-  Repaired after 13.4, not tested on a V4 yet.
+  Repaired after 13.4. Tested on a V4 (core 12900, ROM
+  R9.9.11-beta, 2026-12-23): cpio and RPM archives with capitals and with
+  small letters unpack in full; 283 other archives and the bad-name archives
+  in nine formats give the same results as before.
 - Open, in ApolloOS: ArcOpen (double-click on an archive icon) takes return code
   10 of xadUnFile as a failure. With one refused name it says it could not
   unpack, though the good files are in the new drawer in RAM:.
