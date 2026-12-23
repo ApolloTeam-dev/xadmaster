@@ -19,34 +19,43 @@
   destination over 511 characters or `NOABS` and a long path, and the Amiga
   file system client with images that do not start at cylinder 0.
 
-## Tested on a V4 (2026-12-22, core 12900, ApolloOS R9.9.10-beta)
+## Tested on a V4
+
+2026-12-23, core 12900, ROM of ApolloOS 9.9.6-dev, everything in RAM:, the build
+with all of the above.
 
 | What | Result |
 |---|---|
-| 37 good zip archives | all contents right; a wrong checksum and a file over 4 GB give an error |
-| wrong or no password, 4 archives | an error, no file left except the empty one |
+| 45 good archives: new methods, passwords, ZIP64, names | contents and names right; a wrong checksum and a file over 4 GB give an error, as they should |
+| of these, names: marked, field 0x7075, made on a Mac (zip, ditto, Finder style, 7z) | right |
+| 12 names in Latin-1, CP437 or beyond Latin-1, without the flag | as before |
 | 186 damaged zip archives | no crash, no hang |
 | 12 good images | all read; a name of 204 characters can't be made in RAM: |
-| old ISO9660 module, same images | same contents; no raw images, UTF-8 names not converted, times 5 or 6 hours off, never ends on an image with a directory loop |
+| 112 damaged images, one run | no crash, no hang |
+| all of these with the guard library | no write past an allocation, no memory lost |
+| earlier sets, 226 good archives | as with 13.2, but `own-bzip2.zip` and `own-lzma.zip` now unpack |
+| earlier sets, 1270 damaged archives, guard library | no crash, no hang; one write past an allocation, the known one below |
 
-This was before the UTF-8 names and the two repairs above.
+Times in seconds, middle one of three, all in one session, xadUnFile of the
+same version:
 
-The V4 crashed or hung four times during that half hour, once before the new
-library was loaded. The three reports on the serial port are inside the ROM's
-CIA and timer interrupt code. A read-through of the library, the clients used
-and xadUnFile found nothing that touches interrupts or timers, no unbalanced
-Forbid(), no use of registers that the system does not save, and no write past
-a buffer that these tests could reach. So there is no sign against xadmaster,
-but reading alone does not rule it out: the LIBS:xad modules without source and
-some rare decoders were not read.
+| Archive | 12.1 | 13.2 | new |
+|---|---|---|---|
+| L3 set, zip | 22.5 | 11.1 | 11.2 |
+| L3 set, lha | 36.4 | 12.4 | 12.5 |
+| L3 set, lzx | 12.9 | 9.8 | 9.9 |
+| L3 set, 7z | - | 22.6 | 22.9 |
+| small zip, 8 files | 0.36 | 0.19 | 0.19 |
+| ISO image, 161 files | 0.73 | 0.57 | 0.53 |
 
-## Still to be tested on a V4
+The first session (2026-12-22, ROM 9.9.10-beta) was cut short by four crashes in
+the ROM's CIA and timer interrupt code. With the 9.9.6-dev ROM the same sets, and
+all the others, ran for 50 minutes without one. A read-through of the library
+had found nothing that touches interrupts or timers.
 
-- The build with UTF-8 names: `names-flag.zip`, `names-7075.zip`,
-  `names-old.zip` (the last one also with 12.1), `names-guess.zip`, the
-  `mac-names` archives made with zip, ditto and 7zz, and the 37 archives again.
-- The 112 damaged images as one run (two runs were cut short by crashes after
-  78 and 105).
-- All of these with the guard library, which reports writes past allocations.
-- The earlier sets with this build: 226 good and 1270 damaged archives.
-- Times of 12.1, 13.2 and this build in one session.
+The known one: the damaged BinHex file `head-up-lzw.sit.hqx` makes a client write
+253 bytes past a 9-byte block, most likely `ASCII`, which has no source. It was
+the same with 13.2, and 12.1 stops the V4 on this file (`step3-clients.md`). It
+is still open.
+
+Not covered: a RAR archive with separate accents, and the clients without source.
