@@ -37,3 +37,15 @@ A refused name counts as an error: return code 10.
 
 Links are never made: xadUnFile and xadUnTar skip them, and RAR and 7z links
 come out as small files. So a link can't lead a later file outside.
+
+## Test on a V4 (UniCorn, core 12900, ROM 9.9.6-dev, 23 December 2026)
+
+- An archive with 27 entries, good names and names that point outside mixed,
+  as zip, lha, lzx, 7z, RAR 4, RAR 5, cpio, ISO and tar. Files with the same
+  names stood ready outside the drawer: none was changed or replaced, nothing
+  new came there, with the new and with the old xadUnFile (library check
+  only), xadUnTar, `NOABS`, `NOTREE` and `QUIET`.
+- The good entries came out as with 13.3 in all nine formats. On an ISO
+  image a name with `/` in one entry comes out with `_` instead.
+- 283 archives of the earlier steps: the same results as before.
+- The guard build found no write past a memory block.
