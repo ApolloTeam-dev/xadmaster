@@ -379,7 +379,7 @@ XADGETINFO(FSAmiga)
   || ii->xii_SectorSize > 65536 || (ii->xii_SectorSize & 3))
     return XADERR_FILESYSTEM;
 
-  if((b1 = (xadSTRPTR) xadAllocVec(XADM (ii->xii_SectorSize*2)+((ii->xii_NumSectors+7)>>3),XADMEMF_PUBLIC|XADMEMF_CLEAR)))
+  if((b1 = (xadSTRPTR) xadAllocVec(XADM (ii->xii_SectorSize*2)+((ii->xii_FirstSector+ii->xii_NumSectors+7)>>3),XADMEMF_PUBLIC|XADMEMF_CLEAR)))
   {
     if(!ii->xii_FirstSector)
     {

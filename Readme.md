@@ -40,6 +40,10 @@ may be used to handle RAR archives without limitations free of charge, but not
 to develop a RAR (WinRAR) compatible archiver or to re-create the RAR
 compression algorithm, which is proprietary. Nothing under LGPL or GPL is
 linked into it. `7z` uses the LZMA SDK of Igor Pavlov, which is public domain.
+The library itself uses two files of that SDK, `LzmaDec.c` and `Aes.c`, for zip
+archives with LZMA or AES. Public domain code may be part of a library under
+the LGPL; the library as a whole stays LGPL. SHA-1 for zip is our own code
+(`zipaes.h`), not that of UnRAR.
 
 ### Test archives
 

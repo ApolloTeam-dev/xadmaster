@@ -25,14 +25,25 @@
 #include "xadClient.h"
 #include "fastbits.h"
 
+/* The library has the decoder of bzip2 from its own client, included before. */
+#undef ERROR_DISK_FULL /* the SDK has its own, not used here */
+#include "../lzma-sdk/7zTypes.h"
+#include "../lzma-sdk/Aes.h"
+#include "../lzma-sdk/CpuArch.h"
+#include "../lzma-sdk/LzmaDec.h"
+#define NODEDEC_STRUCT
+#include "nodedec.h"
+#include "zipaes.h"
+#include "../../../portable/compose.h"
+
 #ifndef XADMASTERVERSION
   #define XADMASTERVERSION 13
 #endif
 
-XADCLIENTVERSTR("Zip 1.15 (31.09.2026)")
+XADCLIENTVERSTR("Zip 1.16 (22.12.2026)")
 
 #define ZIP_VERSION             1
-#define ZIP_REVISION            15
+#define ZIP_REVISION            16
 #define WINZIP_VERSION          ZIP_VERSION
 #define WINZIP_REVISION         ZIP_REVISION
 #define GZIP_VERSION            ZIP_VERSION
@@ -48,6 +59,8 @@ XADCLIENTVERSTR("Zip 1.15 (31.09.2026)")
 #define ZIPEND          0x504B0506
 #define ZIPLOCAL        0x504B0304
 #define ZIPCENTRAL      0x504B0102
+#define ZIP64END        0x504B0606
+#define ZIP64LOCATOR    0x504B0607
 
 #define ZIPM_STORED     0
 #define ZIPM_SHRUNK     1
@@ -58,6 +71,10 @@ XADCLIENTVERSTR("Zip 1.15 (31.09.2026)")
 #define ZIPM_IMPLODED   6
 #define ZIPM_TOKENIZED  7
 #define ZIPM_DEFLATED   8
+#define ZIPM_DEFLATE64  9
+#define ZIPM_BZIP2      12
+#define ZIPM_LZMA       14
+#define ZIPM_AES        99      /* the real method is in the extra field */
 
 #define ZIPM_COPY       50
 
@@ -75,6 +92,8 @@ struct ZipQDirect {
 };
 
 #define ZIPPRIVFLAG_OWNCOMMENT  (1<<0)
+#define ZIPPRIVFLAG_TOOBIG      (1<<1)  /* 4 GB or more */
+#define ZIPPRIVFLAG_NOCRC       (1<<2)  /* AE-2 */
 
 struct ZipPrivate {
   xadUINT8 CompressionMethod;
@@ -83,6 +102,8 @@ struct ZipPrivate {
   xadUINT32 CRC32;
   xadUINT32 Date;
   xadUINT32 Offset;
+  xadUINT8 AESStrength; /* 1: 128, 2: 192, 3: 256 bits */
+  xadUINT32 NameCRC;    /* of the name as it is in the archive */
 };
 
 struct ZipLocal {
@@ -144,7 +165,7 @@ struct ZipEnd {
 
 static const xadSTRPTR ziptypes[] = {
 "stored", "shrunk", "reduced 1", "reduced 2", "reduced 3", "reduced 4",
-"imploded", 0, "deflated"};
+"imploded", 0, "deflated", "deflate64", 0, 0, "bzip2", 0, "lzma"};
 
 XADRECOGDATA(Zip)
 {
@@ -152,6 +173,56 @@ XADRECOGDATA(Zip)
   (data[4] == 'P' && data[5] == 'K' && data[6] == 3 && data[7] == 4)))
     return 1;
   return 0;
+}
+
+/* A name in UTF-8, converted as in the 7z and RAR clients. s has a zero byte at
+   the end. Returns 0 when it is plain ASCII or not UTF-8 at all: then the name
+   is handled as one without the UTF-8 flag. With "guess" nothing in the archive
+   says that it is UTF-8 (the Mac's own programs): then every character must be
+   one of Latin-1 too, or the name stays as it is. */
+static xadSTRPTR ZIPFromUTF8(xadUINT8 *s, xadUINT32 guess,
+struct xadMasterBase *xadMasterBase)
+{
+  xadUINT8 *p, *t;
+  xadUINT32 n, c, last = 0, high = 0;
+
+  for(p = s; *p; ++p)
+  {
+    if(*p >= 0x80)
+    {
+      if(*p >= 0xC2 && *p < 0xE0)      { n = 1; c = *p & 0x1F; }
+      else if(*p >= 0xE0 && *p < 0xF0) { n = 2; c = *p & 0x0F; }
+      else if(*p >= 0xF0 && *p < 0xF5) { n = 3; c = *p & 0x07; }
+      else
+        return 0;
+      for(high = 1; n; --n)
+      {
+        if((*(++p) & 0xC0) != 0x80)
+          return 0;
+        c = (c << 6) | (*p & 0x3F);
+      }
+      if(guess && (c < 0xA0 || c > 0xFF) && !(c = compose(last, c)))
+        return 0;
+      last = c;
+    }
+    else
+      last = *p;
+  }
+  if(!high)
+    return 0;
+  for(p = t = s; *p;) /* xadConvertName() knows no characters above 0xFFFF */
+  {
+    if(*p >= 0xF0)
+    {
+      *t++ = '_';
+      p += 4;
+    }
+    else
+      *t++ = *p++;
+  }
+  *t = 0;
+  return xadConvertName(XADM CHARSET_HOST, XAD_CHARACTERSET,
+  CHARSET_UNICODE_UTF8, XAD_CSTRING, s, TAG_DONE);
 }
 
 static xadINT32 ParseZipExt(xadUINT32 len, struct xadFileInfo *fi,
@@ -180,8 +251,72 @@ struct xadArchiveInfo *ai, struct xadMasterBase *xadMasterBase)
             xadConvertDates(XADM XAD_DATEUNIX, (r[1])+(r[2]<<8)+(r[3]<<16)
             +(r[4]<<24), XAD_GETDATEXADDATE, &fi->xfi_Date, XAD_MAKELOCALDATE,
             XADTRUE, TAG_DONE);
-            break;
           }
+        }
+      }
+      else if(EndGetM16(ze.ID) == 0x0199 && j == 7) /* AES */
+      {
+        xadUINT8 r[7]; /* version, "AE", strength, method */
+
+        if(!(err = xadHookAccess(XADM XADAC_READ, 7, r, ai)))
+        {
+          len -= 7;
+          if(ZIPPI(fi)->CompressionMethod == ZIPM_AES && r[2] == 'A'
+          && r[3] == 'E' && r[4] >= 1 && r[4] <= 3 && !r[6])
+          {
+            ZIPPI(fi)->CompressionMethod = r[5];
+            ZIPPI(fi)->AESStrength = r[4];
+            if(r[0] == 2)
+              ZIPPI(fi)->PrivFlags |= ZIPPRIVFLAG_NOCRC;
+          }
+        }
+      }
+      else if(EndGetM16(ze.ID) == 0x0100 && j >= 16
+      && fi->xfi_Size == 0xFFFFFFFF && fi->xfi_CrunchSize == 0xFFFFFFFF)
+      { /* ZIP64: the sizes, 64 bits each. Only the local header has -1 here. */
+        xadUINT8 r[16];
+
+        if(!(err = xadHookAccess(XADM XADAC_READ, 16, r, ai)))
+        {
+          fi->xfi_Size = EndGetI32(r);
+          fi->xfi_CrunchSize = EndGetI32(r+8);
+          if(EndGetI32(r+4) || EndGetI32(r+12))
+          {
+            ZIPPI(fi)->PrivFlags |= ZIPPRIVFLAG_TOOBIG;
+            fi->xfi_Size = 0xFFFFFFFF;
+            if(EndGetI32(r+12))
+              fi->xfi_CrunchSize = 0xFFFFFFFF;
+          }
+          if(j > 16)
+            err = xadHookAccess(XADM XADAC_INPUTSEEK, j-16, 0, ai);
+          len -= j;
+        }
+      }
+      else if(EndGetM16(ze.ID) == 0x7570 && j > 5
+      && !(fi->xfi_Flags & (XADFIF_XADSTRFILENAME|XADFIF_NOFILENAME)))
+      { /* Info-ZIP: version 1, CRC of the normal name, the name in UTF-8 */
+        xadUINT8 *u;
+
+        if(!(u = (xadUINT8 *) xadAllocVec(XADM j+1, XADMEMF_CLEAR)))
+          err = XADERR_NOMEMORY;
+        else
+        {
+          if(!(err = xadHookAccess(XADM XADAC_READ, j, u, ai)))
+          {
+            xadSTRPTR name;
+
+            len -= j;
+            if(u[0] == 1 && EndGetI32(u+1) == ZIPPI(fi)->NameCRC
+            && (name = ZIPFromUTF8(u+5, 0, xadMasterBase)))
+            {
+              j = strlen((const char *) name);
+              if(j > 1 && name[j-1] == '/' && (fi->xfi_Flags & XADFIF_DIRECTORY))
+                name[j-1] = 0;
+              fi->xfi_FileName = name; /* the other one is part of fi */
+              fi->xfi_Flags |= XADFIF_XADSTRFILENAME;
+            }
+          }
+          xadFreeObjectA(XADM u, 0);
         }
       }
       else if(EndGetM16(ze.ID) == 0x4AFB && j >= 64+4)
@@ -264,9 +399,9 @@ struct xadMasterBase *xadMasterBase)
       for(i = 0; i < bufsize - 10 && !found; ++i)
       {
         if(buf[i] == 'P' && buf[i+1] == 'K' && (
-        (buf[i+2] == 3 && buf[i+3] == 4 && buf[i+4] >= 10 && buf[i+4] < 40
+        (buf[i+2] == 3 && buf[i+3] == 4 && buf[i+4] >= 10 && buf[i+4] < 64
         && !buf[i+9]) ||
-        (buf[i+2] == 1 && buf[i+3] == 2 && buf[i+4] >= 10 && buf[i+4] < 40)))
+        (buf[i+2] == 1 && buf[i+3] == 2 && buf[i+4] >= 10 && buf[i+4] < 64)))
           found = 1;
       }
       if(!found)
@@ -300,7 +435,7 @@ struct xadMasterBase *xadMasterBase)
   xadSTRPTR buf;
   xadSize i=0,bufsize, fsize, spos = 0, size = 0;
 
-  if((fsize = ai->xai_InSize-ai->xai_InPos) < 20)
+  if((fsize = ai->xai_InSize-ai->xai_InPos) < 29)
     return 0;
 
   if((bufsize = ZIPBUFFSIZE) > fsize)
@@ -309,11 +444,11 @@ struct xadMasterBase *xadMasterBase)
   if(!(buf = xadAllocVec(XADM bufsize, XADMEMF_PUBLIC)))
     return XADERR_NOMEMORY;
 
-  while(!err && !found && fsize >= 20)
+  while(!err && !found && fsize >= 29)
   {
     if(!(err = xadHookAccess(XADM XADAC_READ, bufsize-spos, buf+spos, ai)))
     {
-      for(i = 0; i < bufsize - 16 && !found; ++i)
+      for(i = 0; i < bufsize - 28 && !found; ++i)
       {
         if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8
         && (xadSize)EndGetI32(buf+i+8) == size)
@@ -325,9 +460,9 @@ struct xadMasterBase *xadMasterBase)
       }
       if(!found)
       {
-        xadCopyMem(XADM buf+i, buf, 16);
-        spos = 16;
-        fsize -= bufsize - 16;
+        xadCopyMem(XADM buf+i, buf, 28);
+        spos = 28;
+        fsize -= bufsize - 28;
         if(fsize < bufsize)
           bufsize = fsize;
       }
@@ -343,6 +478,18 @@ struct xadMasterBase *xadMasterBase)
     fi->xfi_CrunchSize = EndGetI32(buf+i+4);
     ZIPPI(fi)->CRC32 = EndGetI32(buf+i);
     i += 12;
+    /* ZIP64: sizes of 64 bits, and only then another header follows here */
+    if(found == 2 && !EndGetI32(buf+i-4) && (fi->xfi_CrunchSize
+    || (!EndGetI32(buf+i) && !EndGetI32(buf+i+4))) && buf[i+8] == 'P' && buf[i+9] == 'K')
+    {
+      fi->xfi_Size = EndGetI32(buf+i);
+      if(EndGetI32(buf+i+4))
+      {
+        ZIPPI(fi)->PrivFlags |= ZIPPRIVFLAG_TOOBIG;
+        fi->xfi_Size = 0xFFFFFFFF;
+      }
+      i += 8;
+    }
     err = xadHookAccess(XADM XADAC_INPUTSEEK, i-bufsize, 0, ai);
   }
 
@@ -381,7 +528,8 @@ XADGETINFO(Zip)
           xadUINT32 i;
           i = EndGetI16(zl.NameLength);
 
-          if(EndGetI16(zl.CompressionMethod) > 20)
+          if(EndGetI16(zl.CompressionMethod) > 20
+          && EndGetI16(zl.CompressionMethod) != ZIPM_AES)
             err = XADERR_ILLEGALDATA;
           else if(!(fi2 = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO, i ? XAD_OBJNAMESIZE : TAG_IGNORE, i+1,
           XAD_OBJPRIVINFOSIZE, sizeof(struct ZipPrivate), TAG_DONE)))
@@ -392,7 +540,22 @@ XADGETINFO(Zip)
               xadFreeObjectA(XADM fi2, 0);
             else
             {
-              for(o = 0; o < i; ++o)
+              xadSTRPTR name = 0;
+
+              if(i)
+              {
+                ZIPPI(fi2)->NameCRC = ~xadCalcCRC32(XADM XADCRC32_ID1, ~0, i,
+                (const xadUINT8 *) fi2->xfi_FileName);
+                name = ZIPFromUTF8((xadUINT8 *) fi2->xfi_FileName,
+                !(EndGetI16(zl.Flags) & (1<<11)), xadMasterBase);
+              }
+              if(name)
+              {
+                fi2->xfi_FileName = name; /* the other one is part of fi2 */
+                fi2->xfi_Flags |= XADFIF_XADSTRFILENAME;
+                i = strlen((const char *) name);
+              }
+              else for(o = 0; o < i; ++o)
               {
                 if((xadUINT8)fi2->xfi_FileName[o] >= 0x80 && (xadUINT8)fi2->xfi_FileName[o] < 0x9B)
                   fi2->xfi_FileName[o] = remapPC8[fi2->xfi_FileName[o]-0x80];
@@ -425,11 +588,14 @@ XADGETINFO(Zip)
               xadConvertDates(XADM XAD_DATEMSDOS, EndGetI32(zl.Date), XAD_GETDATEXADDATE,
               &fi2->xfi_Date, TAG_DONE);
 
+              /* the extra field can change these three */
+              ZIPPI(fi2)->CompressionMethod = EndGetI16(zl.CompressionMethod);
+              fi2->xfi_Size = EndGetI32(zl.UnCompSize);
+              fi2->xfi_CrunchSize = EndGetI32(zl.CompSize);
               if((i = EndGetI16(zl.ExtraLength)))
                 err = ParseZipExt(i, fi2, ai, xadMasterBase);
 
               ZIPPI(fi2)->Offset = lastpos-4;
-              ZIPPI(fi2)->CompressionMethod = EndGetI16(zl.CompressionMethod);
 #ifdef DEBUG
   if(ZIPPI(fi2)->CompressionMethod == 2 || ZIPPI(fi2)->CompressionMethod == 3
   || ZIPPI(fi2)->CompressionMethod == 4 || ZIPPI(fi2)->CompressionMethod == 7)
@@ -449,17 +615,22 @@ XADGETINFO(Zip)
               fi2->xfi_Flags |= XADFIF_SEEKDATAPOS|XADFIF_ENTRYMAYCHANGE|XADFIF_EXTRACTONBUILD;
 
               if(ZIPPI(fi2)->Flags & (1<<3))
+              {
+                fi2->xfi_Size = fi2->xfi_CrunchSize = 0;
                 err = ZIPScanSize(ai, fi2, xadMasterBase);
+              }
               else
               {
-                fi2->xfi_Size = EndGetI32(zl.UnCompSize);
-                fi2->xfi_CrunchSize = EndGetI32(zl.CompSize);
                 ZIPPI(fi2)->Date = EndGetI32(zl.Date);
                 ZIPPI(fi2)->CRC32 = EndGetI32(zl.CRC32);
               }
 
               if(err)
+              {
+                if(fi2->xfi_Flags & XADFIF_XADSTRFILENAME)
+                  xadFreeObjectA(XADM fi2->xfi_FileName, 0);
                 xadFreeObjectA(XADM fi2, 0);
+              }
               else
               {
                 err = xadAddFileEntry(XADM fi2, ai, XAD_SETINPOS, ai->xai_InPos, TAG_DONE);
@@ -591,6 +762,30 @@ XADGETINFO(Zip)
         }
         else
           stop = 1;
+        lastpos = ai->xai_InPos;
+        break;
+      case ZIP64LOCATOR:
+        if((err = xadHookAccess(XADM XADAC_INPUTSEEK, 16, 0, ai)))
+          stop = 1;
+        lastpos = ai->xai_InPos;
+        break;
+      case ZIP64END:
+        {
+          xadUINT8 len[8];
+
+          if(!(err = xadHookAccess(XADM XADAC_READ, 8, len, ai)))
+          {
+            if(EndGetI32(len+4) || EndGetI32(len) > ai->xai_InSize - ai->xai_InPos)
+              err = XADERR_ILLEGALDATA;
+            else if((err = xadHookAccess(XADM XADAC_INPUTSEEK, EndGetI32(len), 0, ai)))
+              stop = 1;
+          }
+          else
+            stop = 1;
+        }
+        if(!err)
+          lastpos = ai->xai_InPos;
+        break;
       case ZIPMULTI: case ZIPSTRANGE: /* ignore these, use break of ZIPEND */
         lastpos = ai->xai_InPos;
         break;
@@ -642,8 +837,10 @@ struct ZipData {
   xadUINT32 eofcnt;    /* bytes asked for after the end */
   xadUINT32 CRC;
   xadUINT32 Flags;
+  xadUINT32 Crypt;     /* 0: none, 1: PKZIP, 2: AES */
   xadUINT32 Keys[3];
   xadSTRPTR Password;
+  struct ZipAES *AES;
   xadUINT8 *inpos;
   xadUINT8 *inend;
 
@@ -666,60 +863,72 @@ struct ZipData {
   /* the rest is not cleared */
   struct Ziphuft Pool[ZIPPOOLSIZE]; /* tables, without a memory allocation for each */
   xadUINT8   inbuf[ZIPWSIZE];
+  xadUINT32  crctab[256];           /* for Crypt 1 */
 };
 
-/* The rare cases (buffer empty, encrypted, error) stay out of line. With them
-   inside, every input byte paid for saving and restoring eight registers. */
+/* Decrypts input in place, returns how much of it is data. */
+static xadUINT32 Zipdecrypt(struct ZipData *zd, xadUINT8 *p, xadUINT32 size)
+{
+  if(zd->Crypt == 1)
+  {
+    const xadUINT32 *tab = zd->crctab;
+    xadUINT32 k0 = zd->Keys[0], k1 = zd->Keys[1], k2 = zd->Keys[2], i, c;
+
+    for(i = 0; i < size; ++i)
+    {
+      c = (k2 | 2) & 0xFFFF;
+      c = *p ^ (xadUINT8) ((c * (c ^ 1)) >> 8);
+      *p++ = c;
+      k0 = tab[(k0 ^ c) & 0xFF] ^ (k0 >> 8);
+      k1 = (k1 + (k0 & 0xFF)) * 134775813 + 1;
+      k2 = tab[(k2 ^ (k1 >> 24)) & 0xFF] ^ (k2 >> 8);
+    }
+    zd->Keys[0] = k0;
+    zd->Keys[1] = k1;
+    zd->Keys[2] = k2;
+  }
+  else if(zd->Crypt == 2)
+    size = zipaes_block(zd->AES, p, size);
+  return size;
+}
+
+/* Reads the next input: 1 when there is some. */
+static xadINT32 Zipfill(struct ZipData *zd)
+{
+  struct xadMasterBase *xadMasterBase = zd->xadMasterBase;
+
+  while(zd->insize && !zd->errcode)
+  {
+    xadUINT32 s = zd->insize < ZIPWSIZE ? zd->insize : ZIPWSIZE;
+
+    if(!(zd->errcode = xadHookAccess(XADM XADAC_READ, s, zd->inbuf, zd->ai)))
+    {
+      zd->insize -= s;
+      s = Zipdecrypt(zd, zd->inbuf, s);
+      zd->inpos = zd->inbuf;
+      zd->inend = zd->inbuf+s;
+      if(s)
+        return 1;
+    }
+  }
+  return 0;
+}
+
+/* The rare cases (buffer empty, error) stay out of line. With them inside,
+   every input byte paid for saving and restoring eight registers. */
 #if defined(__GNUC__)
 static xadINT32 Zipgetbyteslow(struct ZipData *zd) __attribute__((noinline));
 #endif
 static xadINT32 Zipgetbyteslow(struct ZipData *zd)
 {
-  xadINT32 res = -1;
-
-  if(!zd->errcode)
-  {
-    struct xadMasterBase *xadMasterBase = zd->xadMasterBase;
-
-    if(zd->inpos == zd->inend)
-    {
-      xadUINT32 s;
-
-      if((s = zd->inend-zd->inbuf) > zd->insize)
-        s = zd->insize;
-      if(s && !(zd->errcode = xadHookAccess(XADM XADAC_READ, s, zd->inbuf, zd->ai)))
-      {
-        zd->inpos = zd->inbuf;
-        zd->inend = zd->inbuf+s;
-        zd->insize -= s;
-        res = *(zd->inpos++);
-      }
-    }
-    else
-      res = *(zd->inpos++);
-
-    if(res != -1 && (zd->Flags & (1<<0)))
-    {
-      xadUINT16 tmp;
-      xadUINT8 a;
-
-      tmp = zd->Keys[2] | 2;
-      res ^= (xadUINT8)(((tmp * (tmp ^ 1)) >> 8));
-      a = res;
-      zd->Keys[0] = xadCalcCRC32(XADM XADCRC32_ID1, zd->Keys[0], 1, &a);
-      zd->Keys[1] += (zd->Keys[0] & 0xFF);
-      zd->Keys[1] = zd->Keys[1] * 134775813 + 1;
-      a = zd->Keys[1] >> 24;
-      zd->Keys[2] = xadCalcCRC32(XADM XADCRC32_ID1, zd->Keys[2], 1, &a);
-    }
-  }
-
-  return res;
+  if(zd->errcode || (zd->inpos == zd->inend && !Zipfill(zd)))
+    return -1;
+  return *(zd->inpos++);
 }
 
 INLINE xadINT32 Zipgetbyte(struct ZipData *zd)
 {
-  if(zd->inpos != zd->inend && !zd->errcode && !(zd->Flags & (1<<0)))
+  if(zd->inpos != zd->inend && !zd->errcode)
     return *(zd->inpos++);
   return Zipgetbyteslow(zd);
 }
@@ -1112,7 +1321,7 @@ struct Ziphuft *td, xadINT32 bl, xadINT32 bd)
   md = Zipmask[bd];
   while(!zd->errcode)           /* do until end of block */
   {
-    if(zd->inend - zd->inpos >= 16 && w <= ZIPWSIZE - 32 - 258 && !(zd->Flags & (1<<0)))
+    if(zd->inend - zd->inpos >= 16 && w <= ZIPWSIZE - 32 - 258)
     {
       zd->bb = b;
       zd->bk = k;
@@ -2440,47 +2649,267 @@ static void Zipunreduce(struct ZipData *zd, xadINT32 factor)   /* expand probabi
 
 /**************************************************************************************************/
 
+/* The input behind a header is in the buffer already, still encrypted. */
+static void Zipdecryptrest(struct ZipData *zd, xadUINT32 crypt)
+{
+  zd->Crypt = crypt;
+  zd->inend = zd->inpos + Zipdecrypt(zd, zd->inpos, zd->inend - zd->inpos);
+}
+
 static xadINT32 CheckZipPWD(struct ZipData *zd, struct xadMasterBase *xadMasterBase, xadUINT32 val)
 {
-  xadUINT32 k[3], i;
+  xadUINT32 i;
   xadSTRPTR pwd;
-  xadUINT8 a, b = 0;
-  xadUINT16 tmp;
+  xadUINT8 head[12];
 
   if(!(pwd = zd->Password) || !*pwd)
     return XADERR_PASSWORD;
 
-  k[0] = 305419896;
-  k[1] = 591751049;
-  k[2] = 878082192;
+  for(i = 0; i < 256; ++i)
+  {
+    xadUINT8 b = i;
+    zd->crctab[i] = xadCalcCRC32(XADM XADCRC32_ID1, 0, 1, &b);
+  }
+
+  zd->Keys[0] = 305419896;
+  zd->Keys[1] = 591751049;
+  zd->Keys[2] = 878082192;
 
   while(*pwd)
   {
-    k[0] = xadCalcCRC32(XADM XADCRC32_ID1, k[0], 1, (xadUINT8 *) pwd++);
-    k[1] += (k[0] & 0xFF);
-    k[1] = k[1] * 134775813 + 1;
-    a = k[1] >> 24;
-    k[2] = xadCalcCRC32(XADM XADCRC32_ID1, k[2], 1, &a);
+    xadUINT32 k = zd->Keys[0];
+
+    k = zd->crctab[(k ^ (xadUINT8) *(pwd++)) & 0xFF] ^ (k >> 8);
+    zd->Keys[0] = k;
+    zd->Keys[1] = (zd->Keys[1] + (k & 0xFF)) * 134775813 + 1;
+    k = zd->Keys[2];
+    zd->Keys[2] = zd->crctab[(k ^ (zd->Keys[1] >> 24)) & 0xFF] ^ (k >> 8);
   }
 
-  zd->Flags ^= (1<<0); /* temporary remove cryption flag ! */
   for(i = 0; i < 12; ++i)
+    head[i] = Zipgetbyte(zd);
+  if(zd->errcode)
+    return zd->errcode;
+  zd->Crypt = 1;
+  Zipdecrypt(zd, head, 12);
+  Zipdecryptrest(zd, 1);
+
+  return (val == head[11]) ? XADERR_OK : XADERR_PASSWORD;
+}
+
+/* Layout of the data: salt (8, 12 or 16 bytes), two bytes to check the
+   password, the data, ten bytes of the authentication code. */
+static xadINT32 Zipaesstart(struct ZipData *zd, xadUINT32 strength)
+{
+  static volatile xadINT32 ready;
+  struct xadMasterBase *xadMasterBase = zd->xadMasterBase;
+  struct ZipAES *a;
+  xadUINT8 head[18], key[66];
+  xadUINT32 i, salt = 4 + 4*strength, len = 8 + 8*strength;
+
+  if(!zd->Password || !*zd->Password)
+    return XADERR_PASSWORD;
+  if(zd->csize < salt + 12)
+    return XADERR_ILLEGALDATA;
+  if(!(zd->AES = a = (struct ZipAES *) xadAllocVec(XADM sizeof(struct ZipAES),
+  XADMEMF_PUBLIC|XADMEMF_CLEAR)))
+    return XADERR_NOMEMORY;
+  if(!ready) /* two tasks may do this together: both write the same */
   {
-    tmp = k[2] | 2;
-    b = Zipgetbyte(zd) ^ ((tmp * (tmp ^ 1)) >> 8);
-    k[0] = xadCalcCRC32(XADM XADCRC32_ID1, k[0], 1, &b);
-    k[1] += (k[0] & 0xFF);
-    k[1] = k[1] * 134775813 + 1;
-    a = k[1] >> 24;
-    k[2] = xadCalcCRC32(XADM XADCRC32_ID1, k[2], 1, &a);
+    AesGenTables();
+    ready = 1;
   }
-  zd->Flags ^= (1<<0); /* reset cryption flag ! */
 
-  zd->Keys[0] = k[0];
-  zd->Keys[1] = k[1];
-  zd->Keys[2] = k[2];
+  for(i = 0; i < salt + 2; ++i)
+    head[i] = Zipgetbyte(zd);
+  if(zd->errcode)
+    return zd->errcode;
+  pbkdf2(&a->hmac, (xadUINT8 *) zd->Password, strlen(zd->Password), head, salt,
+  key, 2*len + 2);
+  if(key[2*len] != head[salt] || key[2*len+1] != head[salt+1])
+    return XADERR_PASSWORD;
+  Aes_SetKey_Enc((UInt32 *) a->aes + 4, key, len); /* the counter before it is 0 */
+  hmac_key(&a->hmac, key + len, len);
+  a->left = zd->csize - salt - 12;
+  Zipdecryptrest(zd, 2);
+  return XADERR_OK;
+}
 
-  return (val == b) ? XADERR_OK : XADERR_PASSWORD;
+/* Reads what the decoder left, and compares the code. */
+static xadINT32 Zipaescheck(struct ZipData *zd)
+{
+  xadUINT8 mac[20], bad = 0;
+  xadUINT32 i;
+
+  while(Zipfill(zd))
+    ;
+  if(zd->errcode)
+    return zd->errcode;
+  if(zd->AES->left || zd->AES->maclen != 10)
+    return XADERR_INPUT;
+  hmac_end(&zd->AES->hmac, mac);
+  for(i = 0; i < 10; ++i)
+    bad |= mac[i] ^ zd->AES->mac[i];
+  return bad ? XADERR_CHECKSUM : XADERR_OK;
+}
+
+/**************************************************************************************************/
+/* Deflate64, bzip2 and LZMA, with the decoders of the 7z client */
+
+struct SzNode {
+  struct ZipData *zd;
+  Byte           *buf;
+  size_t         pos, lim;
+  Byte           eof;
+  Byte           big;     /* Deflate64 */
+  union {
+    struct Inflate inf;
+    struct { bz_stream s; struct mh *base; Byte on; } bz;
+    struct { CLzmaDec d; ISzAlloc alloc; struct xadMasterBase *xad; } lzma;
+  } u;
+};
+
+static SRes fill(struct SzNode *n)
+{
+  struct ZipData *zd = n->zd;
+
+  n->pos = n->lim = 0;
+  if(zd->inpos != zd->inend || Zipfill(zd))
+  {
+    n->buf = zd->inpos;
+    n->lim = zd->inend - zd->inpos;
+    zd->inpos = zd->inend;
+  }
+  else
+    n->eof = 1;
+  return zd->errcode ? SZ_ERROR_READ : SZ_OK;
+}
+
+#include "nodedec.h"
+
+static void *ziplzmaalloc(ISzAllocPtr p, size_t size)
+{
+  struct xadMasterBase *xadMasterBase =
+  Z7_CONTAINER_FROM_VTBL(p, struct SzNode, u.lzma.alloc)->u.lzma.xad;
+
+  return size && size < 0x7FFFFFF0 ? xadAllocVec(XADM size, XADMEMF_ANY) : 0;
+}
+
+static void ziplzmafree(ISzAllocPtr p, void *mem)
+{
+  struct xadMasterBase *xadMasterBase =
+  Z7_CONTAINER_FROM_VTBL(p, struct SzNode, u.lzma.alloc)->u.lzma.xad;
+
+  if(mem)
+    xadFreeObjectA(XADM mem, 0);
+}
+
+/* Data: version (2), size of the properties (2), the properties, the stream */
+static SRes ziplzmastart(struct SzNode *n)
+{
+  Byte h[9];
+  UInt32 i, d, size = n->zd->ucsize;
+
+  for(i = 0; i < 9; ++i)
+  {
+    xadINT32 c = Zipgetbyte(n->zd);
+    if(c == -1)
+      return SZ_ERROR_DATA;
+    h[i] = c;
+  }
+  if(h[2] != 5 || h[3])
+    return SZ_ERROR_UNSUPPORTED;
+  d = GetUi32(h+5);
+  if(size < d) /* never more than the data can use */
+    SetUi32(h+5, size < 4096 ? 4096 : size)
+  n->u.lzma.alloc.Alloc = ziplzmaalloc;
+  n->u.lzma.alloc.Free = ziplzmafree;
+  RINOK(LzmaDec_Allocate(&n->u.lzma.d, h+4, 5, &n->u.lzma.alloc))
+  LzmaDec_Init(&n->u.lzma.d);
+  return SZ_OK;
+}
+
+static SRes unlzma(struct SzNode *n, Byte *out, size_t size)
+{
+  while(size)
+  {
+    SizeT o = size, i;
+    ELzmaStatus st;
+
+    if(n->pos == n->lim && !n->eof)
+      RINOK(fill(n))
+    i = n->lim - n->pos;
+    RINOK(LzmaDec_DecodeToBuf(&n->u.lzma.d, out, &o, n->buf + n->pos, &i,
+    LZMA_FINISH_ANY, &st))
+    n->pos += i;
+    out += o;
+    size -= o;
+    if(!o && !i)
+      return SZ_ERROR_DATA;
+  }
+  return SZ_OK;
+}
+
+static void Zipnode(struct ZipData *zd, xadUINT32 method)
+{
+  struct xadMasterBase *xadMasterBase = zd->xadMasterBase;
+  struct SzNode *n;
+  xadUINT32 left, size;
+  SRes res = SZ_OK;
+
+  if(!(n = (struct SzNode *) xadAllocVec(XADM sizeof(struct SzNode),
+  XADMEMF_PUBLIC|XADMEMF_CLEAR)))
+  {
+    zd->errcode = XADERR_NOMEMORY;
+    return;
+  }
+  n->zd = zd;
+  switch(method)
+  {
+  case ZIPM_DEFLATE64: n->big = 1; n->u.inf.type = -1; break;
+  case ZIPM_LZMA:
+    LzmaDec_Construct(&n->u.lzma.d);
+    n->u.lzma.xad = xadMasterBase;
+    res = ziplzmastart(n);
+    break;
+  case ZIPM_BZIP2:
+    if(!(n->u.bz.base = initmem(xadMasterBase)))
+      res = SZ_ERROR_MEM;
+    n->u.bz.s.bzalloc = bzalloc;
+    n->u.bz.s.bzfree = bzfree;
+    n->u.bz.s.opaque = n->u.bz.base;
+    break;
+  }
+
+  for(left = zd->ucsize; left && res == SZ_OK && !zd->errcode; left -= size)
+  {
+    size = left < ZIPWSIZE ? left : ZIPWSIZE;
+    switch(method)
+    {
+    case ZIPM_DEFLATE64: res = inflate(n, zd->Slide, size); break;
+    case ZIPM_BZIP2:     res = bunzip(n, zd->Slide, size); break;
+    default:             res = unlzma(n, zd->Slide, size); break;
+    }
+    if(res == SZ_OK)
+      Zipflush(zd, size);
+  }
+
+  if(res != SZ_OK && !zd->errcode)
+    zd->errcode = res == SZ_ERROR_MEM ? XADERR_NOMEMORY
+    : res == SZ_ERROR_UNSUPPORTED ? XADERR_DATAFORMAT : XADERR_ILLEGALDATA;
+
+  if(method == ZIPM_LZMA && n->u.lzma.alloc.Alloc)
+    LzmaDec_Free(&n->u.lzma.d, &n->u.lzma.alloc);
+  else if(method == ZIPM_BZIP2)
+  {
+    while(n->u.bz.base)
+    {
+      struct mh *next = n->u.bz.base->next;
+      xadFreeObjectA(XADM n->u.bz.base, 0);
+      n->u.bz.base = next;
+    }
+  }
+  xadFreeObjectA(XADM n, 0);
 }
 
 /**************************************************************************************************/
@@ -2493,7 +2922,9 @@ XADUNARCHIVE(Zip)
 
   fi = ai->xai_CurFile;
 
-  if(ZIPPI(fi)->CompressionMethod == ZIPM_STORED && !(fi->xfi_Flags & XADFIF_CRYPTED))
+  if(ZIPPI(fi)->PrivFlags & ZIPPRIVFLAG_TOOBIG)
+    return XADERR_NOTSUPPORTED; /* 4 GB or more */
+  else if(ZIPPI(fi)->CompressionMethod == ZIPM_STORED && !(fi->xfi_Flags & XADFIF_CRYPTED))
     err = xadHookTagAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai, XAD_GETCRC32, &crc, TAG_DONE);
   else if(ZIPPI(fi)->CompressionMethod == ZIPM_COPY) /* crc is automatically 0 */
     err = xadHookAccess(XADM XADAC_COPY, fi->xfi_Size, 0, ai);
@@ -2514,7 +2945,11 @@ XADUNARCHIVE(Zip)
       zd->ai = ai;
       zd->inpos = zd->inend = zd->inbuf+ZIPWSIZE;
 
-      if(zd->Flags & (1<<0))
+      if(ZIPPI(fi)->AESStrength)
+        err = Zipaesstart(zd, ZIPPI(fi)->AESStrength);
+      else if(ZIPPI(fi)->CompressionMethod == ZIPM_AES)
+        err = XADERR_DATAFORMAT; /* its extra field is missing */
+      else if(zd->Flags & (1<<0))
         err = CheckZipPWD(zd, xadMasterBase, (zd->Flags & (1<<3) ?
         ZIPPI(fi)->Date>>8 : ZIPPI(fi)->CRC32>>24) & 0xFF);
 
@@ -2532,6 +2967,8 @@ XADUNARCHIVE(Zip)
           Zipexplode(zd); break;
         case ZIPM_REDUCED1: case ZIPM_REDUCED2: case ZIPM_REDUCED3: case ZIPM_REDUCED4:
           Zipunreduce(zd, ZIPPI(fi)->CompressionMethod); break;
+        case ZIPM_DEFLATE64: case ZIPM_BZIP2: case ZIPM_LZMA:
+          Zipnode(zd, ZIPPI(fi)->CompressionMethod); break;
         case ZIPM_STORED: /* for crypted files! */
           {
             xadUINT32 i, w = 0;
@@ -2563,6 +3000,12 @@ XADUNARCHIVE(Zip)
       }
       if(!err)
         err = zd->errcode;
+      if(zd->AES)
+      {
+        if(!err)
+          err = Zipaescheck(zd);
+        xadFreeObjectA(XADM zd->AES, 0);
+      }
       crc = zd->CRC;
 
       xadFreeObjectA(XADM zd,0);
@@ -2571,7 +3014,8 @@ XADUNARCHIVE(Zip)
       err = XADERR_NOMEMORY;
   }
 
-  if(!err && ~crc != ZIPPI(fi)->CRC32)
+  if(!err && ~crc != ZIPPI(fi)->CRC32 && !(ZIPPI(fi)->PrivFlags
+  & ZIPPRIVFLAG_NOCRC))
     err = XADERR_CHECKSUM;
   return err;
 }
@@ -2667,7 +3111,7 @@ XADRECOGDATA(ZipEXE)
   for(i = 2; i < size-9; ++i)
   {
     if(data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4 &&
-    data[4] >= 10 && data[4] < 40 && !data[9])
+    data[4] >= 10 && data[4] < 64 && !data[9])
       return 1;
     ++data;
   }

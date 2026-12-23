@@ -28,11 +28,12 @@ XPK     ?= -DXAD_NO_XPK
 LDFLAGS  = -noixemul $(CPU) -nostartfiles
 
 # libinit.o must come first: its first code is what a Shell would run.
-OBJS     = $(OUT)/libinit.o $(OUT)/all.o $(OUT)/clients.o $(OUT)/runtime.o
+OBJS     = $(OUT)/libinit.o $(OUT)/all.o $(OUT)/clients.o $(OUT)/runtime.o \
+           $(OUT)/lzma/LzmaDec.o $(OUT)/lzma/Aes.o $(OUT)/memcpy.o
 
 # The clients that are separate files in LIBS:xad. HA, MS-TNEF, TR-DOS, ar and
 # bzip are GPL: they stay out of the library.
-CLIENTS  = AMPK CAB COP DImp DMS DiskDoubler HA IFF-CDAF LhF MDC MS-TNEF MSA \
+CLIENTS  = AMPK CAB COP DImp DMS DiskDoubler HA IFF-CDAF ISO9660 LhF MDC MS-TNEF MSA \
            MXM-SimpleArc MakeSFX PackDev PackDir PackDisk RPM StuffIt TR-DOS \
            UnrealUMX Wrapster ZAP Zoom ar bzip id xMash
 # 7z: the client and the parts of the LZMA SDK (public domain) it uses.
@@ -76,8 +77,10 @@ $(OUT)/obj/%.o: $(XAD)/amiga/source/tools/%.c Makefile | $(OUT)
 
 # extheader.o comes first: the library looks for it in the first segment.
 $(OUT)/xad/%: $(OUT)/obj/%.o $(OUT)/obj/extheader.o $(OUT)/runtime.a
-	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $< $(OUT)/runtime.a -o $(OUT)/sym/$*
+	$(CC) $(LDFLAGS) $(OUT)/obj/extheader.o $(filter-out %extheader.o,$(filter %.o,$^)) $(OUT)/runtime.a -o $(OUT)/sym/$*
 	$(STRIP) $(OUT)/sym/$* -o $@
+
+$(OUT)/xad/ISO9660: $(OUT)/memcpy.o
 
 $(OUT)/sha256.o: sha256.s Makefile | $(OUT)
 	$(CC) -m68080 -c $< -o $@

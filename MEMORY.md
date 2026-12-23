@@ -70,3 +70,11 @@
 - Long match copies, a sorted table build for LZX and a faster `xadCopyMem`
   were measured and gave nothing; do not try them again without a new reason.
 - `apollo/sha256.s` uses no E registers: only ApolloOS always saves them.
+- ISO9660 names: Rock Ridge, else Joliet, else ISO9660. Characters outside
+  Latin-1 become `_`; when that makes two names in a drawer the same, the next
+  one gets `~2`, `~3` before the last dot. Dates stay as recorded, without a
+  time-zone conversion.
+- The Amiga field AS: four protection bytes as in dos.library, then a comment
+  whose length byte counts itself (as CDVDFS in ApolloOS reads it).
+- A client's GetInfo that ends early must say so: return the error, or set
+  `XADAIF_FILECORRUPT` and `xai_LastError`. A list alone looks complete.

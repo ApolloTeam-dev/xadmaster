@@ -267,7 +267,9 @@ ULONG start(void)
             SetIoErr(ERROR_REQUIRED_ARG_MISSING);
 	  else /* comes together with following if! */
 #endif
-	  if(args.destdir || args.info)
+	  if(args.destdir && strlen(args.destdir) > NAMEBUFSIZE-3)
+	    Printf("Destination name is too long\n");
+	  else if(args.destdir || args.info)
 	  {
             ULONG numfile = 0, numdir = 0;
             struct xadDeviceInfo *dvi = 0;
@@ -617,7 +619,7 @@ ULONG start(void)
 		            }
 			    for(f = fi->xfi_FileName; *f == '/' || *f == ':'; ++f)
 			      ;
-		            for(; *f; ++f)
+		            for(; *f && fname < (STRPTR) filename+NAMEBUFSIZE-1; ++f)
 		              *(fname++) = *f == ':' ? '/' : *f;
 		            *fname = 0;
 		          }
