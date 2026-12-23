@@ -57,6 +57,7 @@ FUNCxadGetDiskInfo /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
   if(noext)
     ignoreflags |= XADCF_EXTERN;
 
+  xadRawNames(ai, tags, xadMasterBase);
   ai->xaip_ArchiveInfo.xai_Flags |= XADAIF_ONLYIN;
   err = xadGetHookAccessA(XADM_PRIV XADM_AI(ai), tags);
   ai->xaip_ArchiveInfo.xai_Flags &= ~XADAIF_ONLYIN;
@@ -145,6 +146,9 @@ FUNCxadGetDiskInfo /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
   if(!err && !ai->xaip_ArchiveInfo.xai_FileInfo &&
   !(ai->xaip_ArchiveInfo.xai_Flags & XADAIF_NOEMPTYERROR))
     err = XADERR_EMPTY;
+
+  if(!err)
+    xadSafeNames(ai);
 
   callprogress(ai, err, err ? XADPMODE_ERROR : XADPMODE_GETINFOEND,
   xadMasterBase);

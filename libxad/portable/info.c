@@ -23,6 +23,57 @@
 */
 
 #include "functions.h"
+#include "safename.h"
+
+/* does the caller want the names as they are? */
+static void xadRawNames(struct xadArchiveInfoP *ai, xadTAGPTR tags,
+struct xadMasterBaseP *xadMasterBase)
+{
+  xadTAGPTR ti, ti2 = tags;
+#ifdef AMIGA
+  struct UtilityBase *UtilityBase = xadMasterBase->xmb_UtilityBase;
+#endif
+
+  ai->xaip_ArchiveInfo.xai_Flags &= ~XADAIF_RAWNAMES;
+  while((ti = NextTagItem(&ti2)))
+  {
+    if(ti->ti_Tag == XAD_RAWNAMES && ti->ti_Data)
+      ai->xaip_ArchiveInfo.xai_Flags |= XADAIF_RAWNAMES;
+  }
+}
+
+/* Names that point outside the drawer: programs add the name to the drawer and
+   some make the drawers of the path themselves. So they get one plain name
+   ("SYS:S/x" is "SYS_S_x"), never a drawer, and xadFileUnArc() refuses it. The
+   length stays, so the string belongs to whom it belonged to. */
+static void xadSafeNames(struct xadArchiveInfoP *ai)
+{
+  struct xadFileInfo *fi;
+  xadUINT8 *n;
+  int dots;
+
+  if(ai->xaip_ArchiveInfo.xai_Flags & XADAIF_RAWNAMES)
+    return;
+
+  for(fi = ai->xaip_ArchiveInfo.xai_FileInfo; fi; fi = fi->xfi_Next)
+  {
+    if(xadBadName((const xadUINT8 *) fi->xfi_FileName))
+    {
+      dots = 1;
+      for(n = (xadUINT8 *) fi->xfi_FileName; *n; ++n)
+      {
+        if(*n == ':' || *n == '/' || *n == '\\')
+          *n = '_';
+        if(*n != '.')
+          dots = 0;
+      }
+      if(dots)
+        *((xadUINT8 *) fi->xfi_FileName) = '_';
+      fi->xfi_Flags |= XADFIF_BADNAME;
+      fi->xfi_Flags &= ~XADFIF_DIRECTORY;
+    }
+  }
+}
 
 FUNCxadGetSystemInfo /* no args */
 {
@@ -114,6 +165,7 @@ FUNCxadGetInfo /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
   /* Validate tag arguments, fill out some ArchiveInfo fields from tags,
    * and initialise hook if required. Only "input" tags are allowed, tags
    * that would generate output are not allowed. */
+  xadRawNames(ai, tags, xadMasterBase);
   ai->xaip_ArchiveInfo.xai_Flags |= XADAIF_ONLYIN;
   err = xadGetHookAccessA(XADM_PRIV XADM_AI(ai), tags);
   ai->xaip_ArchiveInfo.xai_Flags &= ~XADAIF_ONLYIN;
@@ -168,6 +220,9 @@ FUNCxadGetInfo /* struct xadArchiveInfoP *ai, xadTAGPTR tags */
       err = Callback_GetInfo(xc, ai, xadMasterBase);
     }
   }
+
+  if(!err)
+    xadSafeNames(ai);
 
   callprogress(ai, err, err ? XADPMODE_ERROR : XADPMODE_GETINFOEND,
   xadMasterBase);
